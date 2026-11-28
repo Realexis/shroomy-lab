@@ -135,3 +135,6 @@
   .trees-note .trees-more { display: none !important; }
   .trees-ver button { min-height: 30px; padding: 2px 8px; }
 }
+/* LAB ONLY (Real, 29 Nov: "hide this for now"): the start panel (Today, Weather replay, Mushroom cards, tips)
+   is hidden; a tapped square's card still shows. Delete this rule to bring it back. */
+.sheet[data-view="start"] { display: none; }
