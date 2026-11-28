@@ -1,0 +1,32 @@
+{
+ "min_tree_cover": 0.15,
+ "forest_squares": 39099,
+ "open_habitat": 38178,
+ "partner_squares_new": 33616,
+ "partner_squares_old_live": 38133,
+ "both": 30161,
+ "only_old": 7972,
+ "only_new": 3455,
+ "by_tree_new": {
+  "Calabrian pine": 32275,
+  "black pine": 1110,
+  "golden oak": 805,
+  "other broadleaf": 4565,
+  "cedar zone": 344
+ },
+ "by_tree_old": {
+  "Calabrian pine": 34746,
+  "black pine": 1439,
+  "golden oak": 2533,
+  "other broadleaf": 5448,
+  "cedar zone": 345
+ },
+ "old_partner_now": {
+  "not forest": 7694,
+  "Calabrian pine": 28722,
+  "black pine": 969,
+  "golden oak": 470,
+  "other broadleaf": 278,
+  "cedar zone": 0
+ }
+}

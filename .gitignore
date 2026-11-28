@@ -30,3 +30,8 @@ archive/results/
 experiments/typical-year/weather/
 experiments/typical-year/results/*.npz
 experiments/typical-year/results/test_*.json
+# Tree-mix test: the big 10 m tree map (1.37 GB) and its summaries stay on this Mac
+data/tree_mix/
+experiments/tree-mix/results/*.tif
+experiments/tree-mix/results/*.npz
+experiments/tree-mix/results/test_*.json

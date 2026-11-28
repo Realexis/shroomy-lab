@@ -64,12 +64,15 @@ GROUPS = {
 }
 LOOSE = "--loose" in sys.argv                 # side check: also spots known to within 2 km
 GROUP = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--group=")), "main")
+HAB_FILE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--habitat=") and a != "--habitat=live"), None)
+TAG = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--tag=")), "")    # added to the results file name
 
 # ------------------------------------------------------------------ habitat
 def habitat():
     # --habitat=live: the live forest map (backup copy); default: the lab one (with the 15% pine squares)
     path = (LAB / "experiments/05-pine15-score/backup/habitat_250m_live.tif") if "--habitat=live" in sys.argv \
         else config.PROCESSED / "habitat_250m.tif"
+    if HAB_FILE: path = Path(HAB_FILE)              # --habitat=PATH: any other forest layer (tree-mix test)
     with rasterio.open(path) as s:
         hab = {s.descriptions[i]: s.read(i + 1) for i in range(s.count)}
         hab["transform"] = s.transform
@@ -266,7 +269,8 @@ def main():
         seasons=dict(sorted(defaultdict(int, {}).items())),
     )
     for f in facts: summary["seasons"][str(f["date"][:7])] = summary["seasons"].get(str(f["date"][:7]), 0) + 1
-    json.dump(dict(summary=summary, table=table, events=facts), open(LAB / f"experiments/02-backtest/results_{GROUP}{'_loose' if LOOSE else ''}{'_livehab' if '--habitat=live' in sys.argv else ''}{'_late' if '--late' in sys.argv else ''}.json", "w"), indent=1)
+    per_event = {t: [float(x) for x in vals] for t, vals in res["live score"].items()}   # same order as events
+    json.dump(dict(summary=summary, table=table, events=facts, per_event=per_event), open(LAB / f"experiments/02-backtest/results_{GROUP}{'_loose' if LOOSE else ''}{'_livehab' if '--habitat=live' in sys.argv else ''}{'_late' if '--late' in sys.argv else ''}{'_' + TAG if TAG else ''}.json", "w"), indent=1)
 
     print(json.dumps(summary, indent=1))
     for subset, t_ in table.items():

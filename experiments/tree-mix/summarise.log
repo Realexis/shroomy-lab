@@ -1,0 +1,81 @@
+  rows      0-250        1 s
+  rows    250-500        1 s
+  rows    500-750        2 s
+  rows    750-1000       2 s
+  rows   1000-1250       3 s
+  rows   1250-1500       3 s
+  rows   1500-1750       4 s
+  rows   1750-2000       4 s
+  rows   2000-2250       5 s
+  rows   2250-2500       5 s
+  rows   2500-2750       6 s
+  rows   2750-3000       6 s
+  rows   3000-3250       7 s
+  rows   3250-3500       7 s
+  rows   3500-3750       8 s
+  rows   3750-4000       9 s
+  rows   4000-4250      10 s
+  rows   4250-4500      10 s
+  rows   4500-4750      11 s
+  rows   4750-5000      11 s
+  rows   5000-5250      12 s
+  rows   5250-5500      12 s
+  rows   5500-5750      13 s
+  rows   5750-6000      13 s
+  rows   6000-6250      14 s
+  rows   6250-6500      14 s
+  rows   6500-6750      15 s
+  rows   6750-7000      15 s
+  rows   7000-7250      16 s
+  rows   7250-7500      17 s
+  rows   7500-7750      18 s
+  rows   7750-8000      18 s
+  rows   8000-8250      19 s
+  rows   8250-8500      19 s
+  rows   8500-8750      20 s
+  rows   8750-9000      20 s
+  rows   9000-9250      22 s
+  rows   9250-9500      22 s
+  rows   9500-9750      23 s
+  rows   9750-10000     23 s
+  rows  10000-10250     24 s
+  rows  10250-10500     24 s
+  rows  10500-10750     25 s
+  rows  10750-11000     26 s
+  rows  11000-11250     26 s
+  rows  11250-11500     27 s
+  rows  11500-11750     27 s
+  rows  11750-12000     28 s
+  rows  12000-12250     28 s
+  rows  12250-12500     29 s
+  rows  12500-12750     29 s
+  rows  12750-13000     30 s
+  rows  13000-13250     30 s
+  rows  13250-13500     31 s
+  rows  13500-13750     31 s
+  rows  13750-13975     32 s
+{
+ "land_km2": 13039,
+ "tree_canopy_km2": 1215,
+ "tree_pixels_share_of_land": 0.267,
+ "canopy_share_conf70": 0.511,
+ "tree_pixels_conf0": 88908,
+ "canopy_km2_by_group": {
+  "pine": 878.7,
+  "oak": 105.1,
+  "other": 230.7,
+  "pine_black": 58.8,
+  "pine_calabrian": 820.0,
+  "oak_golden": 59.6
+ },
+ "squares_tree_cover": {
+  ">=10%": 48908,
+  ">=15%": 39207,
+  ">=20%": 32724,
+  ">=25%": 27996,
+  ">=30%": 24240,
+  ">=40%": 18343,
+  ">=50%": 13189
+ },
+ "seconds": 36
+}

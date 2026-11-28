@@ -1,0 +1,456 @@
+{
+ "events": 36,
+ "inside": {
+  "old live (2018, 25%)": 24,
+  "old lab (2018 + 15% pine)": 25,
+  "new 15% tree cover": 22,
+  "new 25% tree cover": 18
+ },
+ "tables": {
+  "all 36 finds": {
+   "n": 36,
+   "old live (2018, 25%)": {
+    "A. vs random forest, same day": {
+     "v": 27.4,
+     "lo": 18.7,
+     "hi": 36.5,
+     "clear": true,
+     "n": 36
+    },
+    "B. vs random land, same day": {
+     "v": 68.6,
+     "lo": 61.2,
+     "hi": 76.3,
+     "clear": true,
+     "n": 36
+    },
+    "C. vs same spot, other days": {
+     "v": 45.3,
+     "lo": 38.7,
+     "hi": 52.1,
+     "clear": true,
+     "n": 36
+    }
+   },
+   "old lab (2018 + 15% pine)": {
+    "A. vs random forest, same day": {
+     "v": 29.4,
+     "lo": 20.7,
+     "hi": 38.2,
+     "clear": true,
+     "n": 36
+    },
+    "B. vs random land, same day": {
+     "v": 68.9,
+     "lo": 61.5,
+     "hi": 76.4,
+     "clear": true,
+     "n": 36
+    },
+    "C. vs same spot, other days": {
+     "v": 46.0,
+     "lo": 38.6,
+     "hi": 52.9,
+     "clear": true,
+     "n": 36
+    }
+   },
+   "old lab (2018 + 15% pine) minus old live": {
+    "A. vs random forest, same day": {
+     "v": 1.9,
+     "lo": 0.5,
+     "hi": 4.7,
+     "clear": true,
+     "n": 36
+    },
+    "B. vs random land, same day": {
+     "v": 0.3,
+     "lo": -1.2,
+     "hi": 3.2,
+     "clear": false,
+     "n": 36
+    },
+    "C. vs same spot, other days": {
+     "v": 0.7,
+     "lo": 0.0,
+     "hi": 2.0,
+     "clear": false,
+     "n": 36
+    }
+   },
+   "new 15% tree cover": {
+    "A. vs random forest, same day": {
+     "v": 25.3,
+     "lo": 16.3,
+     "hi": 34.6,
+     "clear": true,
+     "n": 36
+    },
+    "B. vs random land, same day": {
+     "v": 67.7,
+     "lo": 59.9,
+     "hi": 75.3,
+     "clear": true,
+     "n": 36
+    },
+    "C. vs same spot, other days": {
+     "v": 45.1,
+     "lo": 38.1,
+     "hi": 52.0,
+     "clear": true,
+     "n": 36
+    }
+   },
+   "new 15% tree cover minus old live": {
+    "A. vs random forest, same day": {
+     "v": -2.1,
+     "lo": -7.5,
+     "hi": 3.7,
+     "clear": false,
+     "n": 36
+    },
+    "B. vs random land, same day": {
+     "v": -0.8,
+     "lo": -6.2,
+     "hi": 4.8,
+     "clear": false,
+     "n": 36
+    },
+    "C. vs same spot, other days": {
+     "v": -0.2,
+     "lo": -3.1,
+     "hi": 3.0,
+     "clear": false,
+     "n": 36
+    }
+   },
+   "new 25% tree cover": {
+    "A. vs random forest, same day": {
+     "v": 23.1,
+     "lo": 14.5,
+     "hi": 32.3,
+     "clear": true,
+     "n": 36
+    },
+    "B. vs random land, same day": {
+     "v": 66.0,
+     "lo": 57.8,
+     "hi": 74.1,
+     "clear": true,
+     "n": 36
+    },
+    "C. vs same spot, other days": {
+     "v": 45.1,
+     "lo": 39.6,
+     "hi": 50.9,
+     "clear": true,
+     "n": 36
+    }
+   },
+   "new 25% tree cover minus old live": {
+    "A. vs random forest, same day": {
+     "v": -4.4,
+     "lo": -10.6,
+     "hi": 2.3,
+     "clear": false,
+     "n": 36
+    },
+    "B. vs random land, same day": {
+     "v": -2.6,
+     "lo": -9.5,
+     "hi": 3.6,
+     "clear": false,
+     "n": 36
+    },
+    "C. vs same spot, other days": {
+     "v": -0.2,
+     "lo": -5.0,
+     "hi": 4.8,
+     "clear": false,
+     "n": 36
+    }
+   }
+  },
+  "inside its own forest": {
+   "n": "own",
+   "old live (2018, 25%)": {
+    "A. vs random forest, same day": {
+     "v": 40.4,
+     "lo": 31.4,
+     "hi": 50.0,
+     "clear": true,
+     "n": 24
+    },
+    "B. vs random land, same day": {
+     "v": 84.4,
+     "lo": 81.8,
+     "hi": 87.0,
+     "clear": true,
+     "n": 24
+    },
+    "C. vs same spot, other days": {
+     "v": 43.0,
+     "lo": 33.3,
+     "hi": 53.3,
+     "clear": true,
+     "n": 24
+    }
+   },
+   "old lab (2018 + 15% pine)": {
+    "A. vs random forest, same day": {
+     "v": 41.5,
+     "lo": 31.6,
+     "hi": 51.1,
+     "clear": true,
+     "n": 25
+    },
+    "B. vs random land, same day": {
+     "v": 83.4,
+     "lo": 80.7,
+     "hi": 86.1,
+     "clear": true,
+     "n": 25
+    },
+    "C. vs same spot, other days": {
+     "v": 44.3,
+     "lo": 35.0,
+     "hi": 55.1,
+     "clear": true,
+     "n": 25
+    }
+   },
+   "new 15% tree cover": {
+    "A. vs random forest, same day": {
+     "v": 40.9,
+     "lo": 30.7,
+     "hi": 51.5,
+     "clear": true,
+     "n": 22
+    },
+    "B. vs random land, same day": {
+     "v": 86.3,
+     "lo": 83.8,
+     "hi": 88.9,
+     "clear": true,
+     "n": 22
+    },
+    "C. vs same spot, other days": {
+     "v": 42.0,
+     "lo": 31.0,
+     "hi": 53.5,
+     "clear": true,
+     "n": 22
+    }
+   },
+   "new 25% tree cover": {
+    "A. vs random forest, same day": {
+     "v": 45.6,
+     "lo": 35.2,
+     "hi": 56.5,
+     "clear": true,
+     "n": 18
+    },
+    "B. vs random land, same day": {
+     "v": 90.6,
+     "lo": 88.8,
+     "hi": 92.5,
+     "clear": true,
+     "n": 18
+    },
+    "C. vs same spot, other days": {
+     "v": 40.3,
+     "lo": 30.2,
+     "hi": 51.9,
+     "clear": true,
+     "n": 18
+    }
+   }
+  },
+  "inside BOTH old live and new 15%": {
+   "n": 21,
+   "old live (2018, 25%)": {
+    "A. vs random forest, same day": {
+     "v": 40.2,
+     "lo": 29.4,
+     "hi": 51.1,
+     "clear": true,
+     "n": 21
+    },
+    "B. vs random land, same day": {
+     "v": 84.3,
+     "lo": 81.4,
+     "hi": 87.2,
+     "clear": true,
+     "n": 21
+    },
+    "C. vs same spot, other days": {
+     "v": 39.7,
+     "lo": 29.3,
+     "hi": 50.4,
+     "clear": true,
+     "n": 21
+    }
+   },
+   "old lab (2018 + 15% pine)": {
+    "A. vs random forest, same day": {
+     "v": 41.0,
+     "lo": 30.4,
+     "hi": 52.4,
+     "clear": true,
+     "n": 21
+    },
+    "B. vs random land, same day": {
+     "v": 83.1,
+     "lo": 80.0,
+     "hi": 86.4,
+     "clear": true,
+     "n": 21
+    },
+    "C. vs same spot, other days": {
+     "v": 39.7,
+     "lo": 29.5,
+     "hi": 50.7,
+     "clear": true,
+     "n": 21
+    }
+   },
+   "old lab (2018 + 15% pine) minus old live": {
+    "A. vs random forest, same day": {
+     "v": 0.8,
+     "lo": 0.5,
+     "hi": 1.1,
+     "clear": true,
+     "n": 21
+    },
+    "B. vs random land, same day": {
+     "v": -1.1,
+     "lo": -1.4,
+     "hi": -0.9,
+     "clear": true,
+     "n": 21
+    },
+    "C. vs same spot, other days": {
+     "v": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "clear": false,
+     "n": 21
+    }
+   },
+   "new 15% tree cover": {
+    "A. vs random forest, same day": {
+     "v": 39.4,
+     "lo": 28.6,
+     "hi": 50.7,
+     "clear": true,
+     "n": 21
+    },
+    "B. vs random land, same day": {
+     "v": 86.0,
+     "lo": 83.5,
+     "hi": 88.7,
+     "clear": true,
+     "n": 21
+    },
+    "C. vs same spot, other days": {
+     "v": 39.7,
+     "lo": 29.9,
+     "hi": 50.4,
+     "clear": true,
+     "n": 21
+    }
+   },
+   "new 15% tree cover minus old live": {
+    "A. vs random forest, same day": {
+     "v": -0.8,
+     "lo": -2.2,
+     "hi": 0.6,
+     "clear": false,
+     "n": 21
+    },
+    "B. vs random land, same day": {
+     "v": 1.7,
+     "lo": 1.2,
+     "hi": 2.2,
+     "clear": true,
+     "n": 21
+    },
+    "C. vs same spot, other days": {
+     "v": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "clear": false,
+     "n": 21
+    }
+   },
+   "new 25% tree cover": {
+    "A. vs random forest, same day": {
+     "v": 35.8,
+     "lo": 24.6,
+     "hi": 47.4,
+     "clear": true,
+     "n": 21
+    },
+    "B. vs random land, same day": {
+     "v": 81.0,
+     "lo": 71.8,
+     "hi": 88.7,
+     "clear": true,
+     "n": 21
+    },
+    "C. vs same spot, other days": {
+     "v": 39.7,
+     "lo": 32.1,
+     "hi": 48.7,
+     "clear": true,
+     "n": 21
+    }
+   },
+   "new 25% tree cover minus old live": {
+    "A. vs random forest, same day": {
+     "v": -4.4,
+     "lo": -11.3,
+     "hi": 0.2,
+     "clear": false,
+     "n": 21
+    },
+    "B. vs random land, same day": {
+     "v": -3.2,
+     "lo": -11.0,
+     "hi": 3.2,
+     "clear": false,
+     "n": 21
+    },
+    "C. vs same spot, other days": {
+     "v": 0.1,
+     "lo": -6.2,
+     "hi": 6.8,
+     "clear": false,
+     "n": 21
+    }
+   }
+  }
+ },
+ "changed_inside": [
+  {
+   "date": "2023-12-17",
+   "old": true,
+   "new15": false
+  },
+  {
+   "date": "2023-12-30",
+   "old": true,
+   "new15": false
+  },
+  {
+   "date": "2025-01-09",
+   "old": true,
+   "new15": false
+  },
+  {
+   "date": "2026-01-29",
+   "old": false,
+   "new15": true
+  }
+ ]
+}

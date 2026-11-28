@@ -1,0 +1,25 @@
+{
+ "land_km2": 13039,
+ "tree_canopy_km2": 1215,
+ "tree_pixels_share_of_land": 0.267,
+ "canopy_share_conf70": 0.511,
+ "tree_pixels_conf0": 88908,
+ "canopy_km2_by_group": {
+  "pine": 878.7,
+  "oak": 105.1,
+  "other": 230.7,
+  "pine_black": 58.8,
+  "pine_calabrian": 820.0,
+  "oak_golden": 59.6
+ },
+ "squares_tree_cover": {
+  ">=10%": 48908,
+  ">=15%": 39207,
+  ">=20%": 32724,
+  ">=25%": 27996,
+  ">=30%": 24240,
+  ">=40%": 18343,
+  ">=50%": 13189
+ },
+ "seconds": 36
+}

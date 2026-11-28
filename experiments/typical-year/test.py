@@ -134,6 +134,9 @@ def main():
                                     in_live_forest=per[("live", "real")][i]["in_forest"],
                                     in_lab_forest=per[("lab", "real")][i]["in_forest"])
                                for i, e in enumerate(events)]
+    # per event win rates (same event order in every tag), for paired old-vs-new forest comparisons
+    result["per_event"] = {f"{v}/{wn}": {t: [round(float(r[t]), 4) for r in res] for t in "ABC"} | {"in_forest": [r["in_forest"] for r in res]}
+                           for (v, wn), res in per.items()}
     json.dump(result, open(RESULTS / f"test_{TAG}.json", "w"), indent=1, ensure_ascii=False)
 
     print(f"[{TAG}] {len(finds)} finds -> {len(events)} events")

@@ -114,3 +114,17 @@
 .year-play { font: inherit; font-weight: 700; min-width: 40px; min-height: 36px; border-radius: 999px; cursor: pointer;
   background: var(--surface-2); color: var(--ink); border: 1px solid var(--ink); }
 .year-slider { width: 100%; margin-top: 6px; accent-color: #8fd0ff; }
+/* LAB ONLY: tree-mix test, the 50 m trees picture (src/lab/trees.ts) */
+.trees-note { border-color: #1f7a3a; }
+.trees-sw { width: 12px; height: 12px; border-radius: 3px; background: linear-gradient(90deg, #1f7a3a 50%, #e08a1c 50% 75%, #6b7fa8 75%); display: inline-block; flex: none; }
+.ctrl-trees.on { background: #1f7a3a; color: #fff !important; }
+.trees-key { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 2px; }
+.trees-key li { display: flex; align-items: center; gap: 6px; }
+.trees-key i { width: 14px; height: 14px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.trees-hint[hidden] { display: none; }
+.lab-note > span.trees-hint { color: var(--ink); margin-top: 2px; }
+/* LAB ONLY: six lab buttons on a phone: a little tighter, so the last one clears the "Data delayed" badge */
+@media (max-width: 600px) {
+  .maplibregl-ctrl-top-right .maplibregl-ctrl-group:has(> button.ctrl-finds) { margin-top: 5px; }
+  .maplibregl-ctrl-group button.ctrl-finds { height: 42px; }
+}

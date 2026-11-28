@@ -161,3 +161,13 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - Inside the live forest (25 events), vs random forest: live 49%, **lab 59%** (+10, clear); time of year: 56% vs 63%. Last year vs 3-yr average: no clear difference for where; 3-yr a bit better for when.
 - Lab map: **"Typical year"** button (slider + Play, live/lab switch; last year's weather; finds from any year as dots). `lab_year.pmtiles` 4 MB (steps of 5, z6–12). `lab_year_finds.geojson` is dropped from the phone copy unless PUBLISH_FINDS=1.
 - **Decision: none** (Real decides after reading).
+
+---
+
+## 2026-11-29 — Tree-mix test (add-on) → `reports/TREE-MIX-REPORT.md`
+- Real's brief: test the new 2025 10 m tree map (canopy-atlas) as the forest layer; change no scoring and nothing live.
+- Read the 1.37 GB file once → 250 m + 50 m summaries (kept on this Mac). New habitat layers at 15% and 25% tree cover next to the old ones.
+- Count gap explained: the old rule counts "forest" PIXELS (25% of the square), the new map counts canopy; 2018 forest pixels have ~41% canopy. Lab 47,551 = 44,511 + 3,040 pine-15 squares.
+- Back-test and typical year: **new 15% ≈ old (draw)**; new 25% worse (drops finds). Lab tweak still beats live on the new forest (+11).
+- Lab map: **"Trees 50 m"** button (pine / oak / other, 50 m, zoom in), `lab_trees50.pmtiles` 11 MB. Phone buttons slightly tighter so six fit.
+- **Decision: none** (Real decides after reading).
