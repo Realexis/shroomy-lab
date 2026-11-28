@@ -26,6 +26,7 @@ import { mountLangSwitch } from "./ui/lang";
 import { PastFinds } from "./lab/finds";
 import { Pine15 } from "./lab/pine15";
 import { BestAreas } from "./lab/areas";
+import { TypicalYear } from "./lab/year";
 import { pmtiles as pmName } from "./map/files";
 
 const abs = fileUrl;
@@ -176,6 +177,9 @@ async function main() {
   // LAB ONLY (experiment 07): "best areas this season" (season, altitude, shade; no daily weather).
   map.addControl(new BestAreas(map, abs(pmName("data/lab_areas.pmtiles")), document.querySelector<HTMLElement>(".stage")!).control(), "top-right");
   map.addControl(new Pine15(map, abs("data/lab_pine15.geojson"), document.querySelector<HTMLElement>(".stage")!).control(), "top-right");
+  // LAB ONLY (typical-year test): one simulated year in two-week steps, with finds from every year on top.
+  map.addControl(new TypicalYear(map, abs(pmName("data/lab_year.pmtiles")), abs("data/lab_year_finds.geojson"),
+    document.querySelector<HTMLElement>(".stage")!).control(), "top-right");
 
   // ------------------------------------------------------------ the panel and the tapped square
   let picked: { i: number; lngLat: maplibregl.LngLat; small: GeoJSON.Geometry | null } | null = null;

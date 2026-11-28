@@ -151,3 +151,13 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - **Ranking:** 1. best areas this season (low–medium), 2. cooler + no gate + 2× shade (low–medium), 3. keep 15% pine in the lab (low). No change: rain timing, WorldCover, other broadleaf, habitat × weather.
 - Scripts: `backtest.py` and `outings.py` now take `--habitat=live`, backtest also `--late`. Nothing changed on the live site.
 - **Best areas button** on the lab map (Real: "Yes, add to lab", 27 Nov): `experiments/07-rethink/export_areas.py` → `lab_areas.pmtiles`. 39,710 lab forest squares, ranked per month (Oct–Apr) by season × altitude + shade only; colours = rank vs other forest that month, not conditions. In Nov all altitude bands have the same season value, so Nov = shade ranking; Dec/Jan/Feb also rank by altitude band. Published to the phone copy (with finds). Lab only.
+
+---
+
+## 2026-11-28 — Typical-year test (add-on) → `reports/TYPICAL-YEAR-REPORT.md`
+- Real's brief: pool all finds into one year of two-week windows, simulate a year of maps (live vs lab score; last year's weather vs 3-year average), test, add a slider view. No change to the lab score.
+- Downloaded May–Aug weather for 2024–26 + Aug 2023 (about 1,450 calls, lab caps kept). 24 half-month windows (not 26) for plain labels.
+- Only **54 usable finds → 45 events** (41 main, 4 morels). 16 of 41 outside the 2018 forest.
+- Inside the live forest (25 events), vs random forest: live 49%, **lab 59%** (+10, clear); time of year: 56% vs 63%. Last year vs 3-yr average: no clear difference for where; 3-yr a bit better for when.
+- Lab map: **"Typical year"** button (slider + Play, live/lab switch; last year's weather; finds from any year as dots). `lab_year.pmtiles` 4 MB (steps of 5, z6–12). `lab_year_finds.geojson` is dropped from the phone copy unless PUBLISH_FINDS=1.
+- **Decision: none** (Real decides after reading).

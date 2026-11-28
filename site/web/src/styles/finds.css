@@ -107,3 +107,10 @@
   .lab-notes { left: auto; right: 60px; top: auto; bottom: 28px; }
   :root:has(.lab-note:not([hidden])) .map-legend { display: block; }
 }
+/* LAB ONLY: typical-year slider */
+.year-note { border-color: #8fd0ff; }
+.ctrl-year.on { background: #1f5f8a; color: #fff !important; }
+.year-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.year-play { font: inherit; font-weight: 700; min-width: 40px; min-height: 36px; border-radius: 999px; cursor: pointer;
+  background: var(--surface-2); color: var(--ink); border: 1px solid var(--ink); }
+.year-slider { width: 100%; margin-top: 6px; accent-color: #8fd0ff; }

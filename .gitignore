@@ -26,3 +26,7 @@ experiments/05-pine15-score/backup/
 experiments/06-effort/results.json
 archive/data/*.npy
 archive/results/
+# Typical-year test: summer weather download and the big year maps stay on this Mac
+experiments/typical-year/weather/
+experiments/typical-year/results/*.npz
+experiments/typical-year/results/test_*.json
