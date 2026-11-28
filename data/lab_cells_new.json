@@ -1,0 +1,8 @@
+{
+ "new_squares": 32853,
+ "old_squares": 39710,
+ "both": 30247,
+ "only_old": 9463,
+ "only_new": 2606,
+ "same_score_where_both": true
+}
