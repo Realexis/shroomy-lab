@@ -27,7 +27,7 @@ import { PastFinds } from "./lab/finds";
 import { Pine15 } from "./lab/pine15";
 import { BestAreas } from "./lab/areas";
 import { TypicalYear } from "./lab/year";
-import { Trees50 } from "./lab/trees";
+import { TreeSwitch } from "./lab/trees";
 import { pmtiles as pmName } from "./map/files";
 
 const abs = fileUrl;
@@ -181,8 +181,10 @@ async function main() {
   // LAB ONLY (typical-year test): one simulated year in two-week steps, with finds from every year on top.
   map.addControl(new TypicalYear(map, abs(pmName("data/lab_year.pmtiles")), abs("data/lab_year_finds.geojson"),
     document.querySelector<HTMLElement>(".stage")!).control(), "top-right");
-  // LAB ONLY (tree-mix test): the 2025 tree map close up, 50 m patches (pine / oak / other).
-  map.addControl(new Trees50(map, abs(pmName("data/lab_trees50.pmtiles")), document.querySelector<HTMLElement>(".stage")!).control(), "top-right");
+  // LAB ONLY (tree-mix test): flick between the 2018 forest data and the 2025 tree map (250 m score + 50 m trees).
+  map.addControl(new TreeSwitch(map, { new50: abs(pmName("data/lab_trees50.pmtiles")), old50: abs(pmName("data/lab_trees50_2018.pmtiles")),
+    newCells: abs(pmName("data/lab_cells_new.pmtiles")), newInfo: abs("data/lab_cells_new.json") },
+    document.querySelector<HTMLElement>(".stage")!).control(), "top-right");
 
   // ------------------------------------------------------------ the panel and the tapped square
   let picked: { i: number; lngLat: maplibregl.LngLat; small: GeoJSON.Geometry | null } | null = null;

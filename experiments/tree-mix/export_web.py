@@ -6,9 +6,14 @@ Each 50 m patch (from results/treemix_50m.tif) gets one colour:
   no trees (land) = a pale wash, so the score colours underneath don't mix in. Sea = clear.
 Made like the 50 m heat map (site/scripts/lab-heat50.py): image tiles, zoom 11-13, sharp patch edges.
 Out: site/web/public/data/lab_trees50.pmtiles
-Run: site/pipeline/.venv/bin/python experiments/tree-mix/export_web.py      (needs GDAL + pmtiles, Homebrew)
+
+--old: the same picture from the OLD 2018 data (Copernicus forest type, 10 m, read only from the live project's
+  cached download), for the lab's old/new switch. Conifer = pine green; broadleaf = orange on Troodos rock
+  (the old "golden oak" rule: igneous share >= 0.5), else blue-grey (other broadleaf). Strength = share of the
+  patch LABELLED forest (the 2018 map has no canopy share), always "sure". -> lab_trees50_2018.pmtiles
+Run: site/pipeline/.venv/bin/python experiments/tree-mix/export_web.py [--old]   (needs GDAL + pmtiles, Homebrew)
 """
-import subprocess, tempfile
+import subprocess, sys, tempfile
 from pathlib import Path
 
 import numpy as np
@@ -27,19 +32,44 @@ def run(*cmd):
     subprocess.run([str(c) for c in cmd], check=True)
 
 
-def main():
+def new_layer():
     with rasterio.open(SRC) as s:
         b = {n: s.read(i + 1) for i, n in enumerate(s.descriptions)}
         prof = s.profile
     tc = np.nan_to_num(b["tree_cover"])
     with np.errstate(invalid="ignore", divide="ignore"):
         sh = [np.where(tc > 0, np.nan_to_num(b[n]) / tc, 0) for n in ("pine", "oak", "other")]
+    return tc, sh, np.where(b["conf70"] >= 0.5, 1.0, 0.6), prof, OUT
+
+
+def old_layer():
+    fty_path = Path.home() / "Desktop/WORK/Claude_Code/shroomy-lite/data/raw/forest_type/forest_type.vrt"   # read only
+    with rasterio.open(fty_path) as f:
+        H, W = f.height // 5, f.width // 5
+        con, brd = np.zeros((H, W), "float32"), np.zeros((H, W), "float32")
+        for r0 in range(0, f.height, 500):                    # strips of 100 patches
+            a = f.read(1, window=rasterio.windows.Window(0, r0, f.width, min(500, f.height - r0)))
+            h = a.shape[0] // 5
+            con[r0 // 5: r0 // 5 + h] = (a[: h * 5] == 2).reshape(h, 5, W, 5).mean(axis=(1, 3))
+            brd[r0 // 5: r0 // 5 + h] = (a[: h * 5] == 1).reshape(h, 5, W, 5).mean(axis=(1, 3))
+    with rasterio.open(LAB / "experiments/05-pine15-score/backup/habitat_250m_live.tif") as s:
+        ig = s.read(list(s.descriptions).index("igneous_fraction") + 1)
+    ig = np.repeat(np.repeat(np.nan_to_num(ig) >= 0.5, 5, 0), 5, 1)[:H, :W]
+    tc = con + brd
+    with np.errstate(invalid="ignore", divide="ignore"):
+        pine = np.where(tc > 0, con / tc, 0)
+    oak = np.where(ig, 1 - pine, 0) * (tc > 0)
+    prof = dict(crs="EPSG:32636", transform=rasterio.transform.from_origin(426500, 3957500, 50, 50))
+    return tc, [pine, oak, (1 - pine) * (tc > 0) - oak], np.ones_like(tc), prof, OUT.with_name("lab_trees50_2018.pmtiles")
+
+
+def main():
+    tc, sh, sure, prof, out = old_layer() if "--old" in sys.argv else new_layer()
     tot = sh[0] + sh[1] + sh[2]
     tot[tot == 0] = 1
     sh = [x / tot for x in sh]
     rgb = sum(np.array(c, float)[:, None, None] * x for c, x in zip((PINE, OAK, OTHER), sh))
     # strength: more trees = stronger colour; less sure = paler
-    sure = np.where(b["conf70"] >= 0.5, 1.0, 0.6)
     k = np.clip(tc / 0.5, 0, 1) * sure
     k = np.where(tc >= 0.05, 0.35 + 0.65 * k, 0)                     # under 5% trees = "no trees"
     pale = np.array(PALE, float)[:, None, None]
@@ -63,9 +93,9 @@ def main():
         run("gdal_translate", "-q", "-of", "MBTILES", "-co", "TILE_FORMAT=WEBP", "-co", "QUALITY=90", "-co", "ZOOM_LEVEL_STRATEGY=LOWER",
             "-co", "RESAMPLING=NEAREST", t / "merc.tif", t / "trees.mbtiles")
         run("gdaladdo", "-q", "-r", "nearest", t / "trees.mbtiles", "2", "4")
-        OUT.unlink(missing_ok=True)
-        subprocess.run(["pmtiles", "convert", t / "trees.mbtiles", OUT], check=True, capture_output=True)
-    print(f"✓ {OUT.relative_to(LAB)} ({OUT.stat().st_size / 1e6:.1f} MB); tree patches: {int((tc >= 0.05).sum()):,}")
+        out.unlink(missing_ok=True)
+        subprocess.run(["pmtiles", "convert", t / "trees.mbtiles", out], check=True, capture_output=True)
+    print(f"✓ {out.relative_to(LAB)} ({out.stat().st_size / 1e6:.1f} MB); tree patches: {int((tc >= 0.05).sum()):,}")
 
 
 if __name__ == "__main__":
