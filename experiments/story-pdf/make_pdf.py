@@ -2,7 +2,7 @@
 Out: reports/Shroomy-Tournaments-Story.pdf
 Run: site/pipeline/.venv/bin/python experiments/story-pdf/make_pdf.py
 """
-import textwrap
+import sys, textwrap
 from pathlib import Path
 
 import matplotlib
@@ -390,5 +390,95 @@ def main():
     print("wrote", OUT, PAGE[0], "pages")
 
 
+
+
+# ====================================================================================================== real map pages
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import map_pages as MP                                                         # noqa: E402
+
+MON = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def colorbar(fig, rect, cmap, left, right, label=""):
+    import numpy as np
+    ax = fig.add_axes(rect); ax.imshow(np.linspace(0, 1, 256)[None, :], aspect="auto", cmap=cmap); ax.set_xticks([]); ax.set_yticks([])
+    for s in ax.spines.values(): s.set_visible(False)
+    fig.text(rect[0], rect[1] - 0.012, left, fontsize=9.5, color=INK2, va="top")
+    fig.text(rect[0] + rect[2], rect[1] - 0.012, right, fontsize=9.5, color=INK2, va="top", ha="right")
+    if label: fig.text(rect[0] + rect[2] / 2, rect[1] + rect[3] + 0.006, label, fontsize=9.5, color=INK2, ha="center")
+
+
+def p_finalists(pdf):
+    fig = page("Six maps, one month: January", "the real maps we tested")
+    maps = MP.finalists_january()
+    for i, (name, img) in enumerate(maps):
+        ax = fig.add_axes([0.04 + (i % 3) * 0.32, 0.47 - (i // 3) * 0.36, 0.3, 0.32])
+        MP.draw(ax, img, title=name, fs=12)
+    colorbar(fig, [0.3, 0.085, 0.4, 0.018], MP.CMAP, "bottom of the forest this month", "top of the forest this month",
+             "each forest square ranked against all other forest in January")
+    pdf.savefig(fig, facecolor=CREAM); plt.close(fig)
+
+
+def p_ingredients(pdf):
+    fig = page("What the new map is made of", "the ingredients, as maps")
+    for i, (name, img, cmap, lo, hi, note) in enumerate(MP.ingredients()):
+        x, y = 0.04 + (i % 2) * 0.48, 0.46 - (i // 2) * 0.38
+        ax = fig.add_axes([x, y, 0.44, 0.31]); MP.draw(ax, img, cmap=cmap, vmin=lo, vmax=hi, title=name, fs=13)
+        fig.text(x, y - 0.008, note, fontsize=9.5, color=INK2, va="top")
+    pdf.savefig(fig, facecolor=CREAM); plt.close(fig)
+
+
+def p_first_rain(pdf):
+    import numpy as np
+    from datetime import date as _d, timedelta as _td
+    fig = page("When did the first soaking rain come?", "local weather, as maps")
+    for i, (y, img) in enumerate(MP.first_rain()):
+        v = img[np.isfinite(img)]; lo, hi = np.percentile(v, 1), np.percentile(v, 99)
+        ax = fig.add_axes([0.04 + i * 0.48, 0.27, 0.44, 0.5])
+        MP.draw(ax, img, cmap=MP.RAINMAP, vmin=lo, vmax=hi, title=f"Autumn {y}", fs=16)
+        day = lambda k: (_d(y, 9, 1) + _td(days=int(k)))
+        colorbar(fig, [0.06 + i * 0.48, 0.2, 0.4, 0.018], MP.RAINMAP, f"{day(lo).day} {MON[day(lo).month]} (earliest)",
+                 f"{day(hi).day} {MON[day(hi).month]} (latest)", "date of the first 15 mm+ rain")
+    para(fig, 0.05, 0.13, "Between years the first soak came about two months apart (early October 2026 vs early December 2025). "
+         "Inside one autumn, areas differ by up to 1-3 weeks: that is why each area gets its own date on the new map.", 120, 11.5, INK)
+    pdf.savefig(fig, facecolor=CREAM); plt.close(fig)
+
+
+def p_two_autumns_maps(pdf):
+    from datetime import date as _d
+    fig = page("Same weeks, two autumns", "the new map, week by week")
+    week = MP.season_weeks()
+    for row, y in enumerate((2025, 2026)):
+        fig.text(0.04, 0.775 - row * 0.355, f"{y}: {'dry autumn, first soak in December' if y == 2025 else 'wet end of September'}",
+                 fontsize=13, family=HEAD, color=SUN if y == 2025 else RAIN)
+        for k, md in enumerate(("09-29", "10-20", "11-10")):
+            w, img = week(f"{y}-{md}")
+            d0 = _d.fromisoformat(w["start"])
+            ax = fig.add_axes([0.04 + k * 0.32, 0.44 - row * 0.355, 0.3, 0.31])
+            MP.draw(ax, img, title=f"{d0.day} {MON[d0.month]} {y}", fs=11.5)
+    colorbar(fig, [0.3, 0.075, 0.4, 0.018], MP.CMAP, "poor", "very good conditions", "forest × weather, week average")
+    pdf.savefig(fig, facecolor=CREAM); plt.close(fig)
+
+
+def p_year(pdf):
+    fig = page("A year of the new map", "forest × weather, month by month")
+    for i, (m, img) in enumerate(MP.year_of_new_map()):
+        ax = fig.add_axes([0.035 + (i % 4) * 0.24, 0.585 - (i // 4) * 0.245, 0.225, 0.215])
+        MP.draw(ax, img, title=MON[m] + (" 2025" if m == 12 else " 2026"), fs=11)
+    colorbar(fig, [0.3, 0.075, 0.4, 0.016], MP.CMAP, "poor", "very good conditions", "month average, real weather Dec 2025 – Nov 2026")
+    pdf.savefig(fig, facecolor=CREAM); plt.close(fig)
+
+
+def main_v2():
+    PAGE[0] = 0
+    with PdfPages(OUT) as pdf:
+        for f in (p_cover, p_why, p_test, p_loop, p_round1, p_ingredients, p_mixed, p_checks, p_maps, p_finalists, p_when,
+                  p_timeline, p_years, p_two_autumns_maps, p_local, p_first_rain, p_formula, p_year, p_honest, p_next):
+            f(pdf)
+        d = pdf.infodict(); d["Title"] = "The Tournament of Maps"; d["Subject"] = "Shroomy R&D: where and when mushroom conditions are good in Cyprus"
+    print("wrote", OUT, PAGE[0], "pages")
+
+
 if __name__ == "__main__":
-    main()
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    main_v2()
