@@ -125,10 +125,13 @@ export class PastFinds {
         this.panel.innerHTML = `<p class="fp-note">Could not load the finds file.</p>`;
         return;
       } finally { this.btn.classList.remove("busy"); }
+      // Tapped before the map finished loading: wait for it, or adding the layer fails.
+      if (!this.map.isStyleLoaded()) await new Promise((ok) => this.map.once("idle", ok));
       this.addLayer();
       this.renderPanel();
     }
     this.panel.hidden = !this.on;
+    if (this.on) this.placePanel();
     for (const id of [LAYER, AREA, AREA + "-line"])
       if (this.map.getLayer(id)) this.map.setLayoutProperty(id, "visibility", this.on ? "visible" : "none");
     if (!this.on) { this.stop(); this.closeCard(); }
@@ -202,11 +205,54 @@ export class PastFinds {
       : `${this.from < FIRST_YEAR ? `before ${FIRST_YEAR}` : this.from} – ${this.to}`;
   }
 
+  /** Drag the panel by its top bar (mouse or finger). Where it was left is remembered on this device. */
+  private dragSetup() {
+    const head = this.panel.querySelector<HTMLElement>(".fp-head")!;
+    let dx = 0, dy = 0, id = -1;
+    head.addEventListener("pointerdown", (e) => {
+      if ((e.target as HTMLElement).closest("button")) return;
+      const r = this.panel.getBoundingClientRect();
+      dx = e.clientX - r.left; dy = e.clientY - r.top; id = e.pointerId;
+      head.setPointerCapture(id); this.panel.classList.add("dragging"); e.preventDefault();
+    });
+    head.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id) return;
+      const box = this.panel.offsetParent!.getBoundingClientRect();
+      this.movePanel(e.clientX - dx - box.left, e.clientY - dy - box.top);
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      id = -1; this.panel.classList.remove("dragging");
+      try { localStorage.setItem("lab-finds-panel", JSON.stringify([this.panel.offsetLeft, this.panel.offsetTop])); } catch { /* no storage */ }
+    };
+    head.addEventListener("pointerup", end);
+    head.addEventListener("pointercancel", end);
+    window.addEventListener("resize", () => this.placePanel());
+  }
+
+  /** Put the panel at x, y inside the map area (it always stays fully on screen). */
+  private movePanel(x: number, y: number) {
+    const box = this.panel.offsetParent as HTMLElement | null;
+    if (!box) return;
+    const w = Math.min(this.panel.offsetWidth, box.clientWidth - 8), h = this.panel.offsetHeight;
+    x = Math.max(4, Math.min(x, box.clientWidth - w - 4));
+    y = Math.max(4, Math.min(y, box.clientHeight - h - 4));
+    // Keep its width: on phones the panel is sized by left + right, which a move replaces.
+    Object.assign(this.panel.style, { width: `${w}px`, left: `${x}px`, top: `${y}px`, right: "auto", bottom: "auto" });
+  }
+
+  /** Back where it was dragged to last time, or the default place (bottom right; bottom on phones). */
+  private placePanel() {
+    let at: [number, number] | null = null;
+    try { at = JSON.parse(localStorage.getItem("lab-finds-panel") ?? "null"); } catch { /* no storage */ }
+    if (at && !this.panel.hidden) this.movePanel(at[0], at[1]);
+  }
+
   private renderPanel() {
     const nowY = new Date().getFullYear();
     this.panel.innerHTML = `
-      <div class="fp-head">
-        <strong>Past finds</strong> <span class="fp-count" aria-live="polite"></span>
+      <div class="fp-head" title="Drag to move">
+        <span class="fp-grip" aria-hidden="true">⠿</span><strong>Past finds</strong> <span class="fp-count" aria-live="polite"></span>
         <button type="button" class="fp-play" aria-label="Play through the years">▶ Play</button>
       </div>
       <div class="fp-row"><span class="fp-label">Years</span> <span class="fp-years"></span></div>
@@ -289,6 +335,7 @@ export class PastFinds {
       this.applyFilter();
     });
     this.panel.querySelector(".fp-play")!.addEventListener("click", () => (this.timer ? this.stop() : this.play()));
+    this.dragSetup();
     this.applyFilter();
   }
 
