@@ -182,3 +182,9 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - Results: lab and tuned put more finds in the top 10% of squares and win +4 on the 14-day test (clear, small); no version picks the day (~coin toss); new trees no gain. ~60% of 2026 finds are outside every forest, mostly decomposers and wood fungi. Rain rule fits 2026 tree mushrooms (none before day 23) but not the dry 2024–25 autumns.
 - Local-only viewer: `experiments/sim-2026/viewer/` (serve.py → http://127.0.0.1:5191/). Not in the site build; its data folder is git-ignored.
 - **Decision: none** (Real decides after reading).
+- **Follow-up (Real, 29 Nov: "Yes: move the LAB score to tuned")**:
+  - **Lab map score = tuned** (4–10 °C, no water gate, shade 0.20). Git tag `lab-score-old` = before. Switch: `site/scripts/lab-score.py old|tuned` (settings + card help numbers + rebuild from the saved 27 Nov run, ~1 min), then publish. Published to the phone copy.
+  - The older lab experiments read the lab settings file, so re-running them now uses tuned; `sim-2026/sim.py` pins live settings (results checked identical).
+  - **Saprotrophs** (lab's on-wood + ground-decomposer lists, + unnamed ones the photo check saw on wood): 90 of 158 2026 finds. Out of tree-mushroom tests (they already were); own side line; brown in the viewer.
+  - **Cold check** (`access.py`): finds hug roads/paths (median 22 m), but matching on access changes nothing; matching on **altitude** drops every version to a coin toss. High Troodos = 3.8% of forest, 24% of iNaturalist forest outings, 20% of 2026 tree-mushroom finds → cold preference most likely follows walkers.
+  - **Local rain data** (search only, nothing downloaded or paid): best = DoM final daily gauge PDFs (~15 Troodos gauges, 2023–now, no reuse terms stated → ask DoM first), Open-Meteo ICON-EU 7 km (CC BY, from Nov 2022), CHIRPS v3 5 km (CC BY). Table in the report.

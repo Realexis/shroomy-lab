@@ -47,7 +47,9 @@ def load_maps():
 
 def groups(recs):
     g = {name: [r for r in recs if r["tier"] in tiers] for name, tiers in TIERS.items()}
-    g["tree mushrooms (exact + candidate)"] = [r for r in g["exact + candidate"] if (r["genus"] or "") in KEEP]
+    # tree mushrooms only (saprotrophs left out, Real 29 Nov), and the saprotrophs on their own as a side line
+    g["tree mushrooms (exact + candidate)"] = [r for r in g["exact + candidate"] if r["grows"] == "tree mushroom"]
+    g["saprotrophs (exact + candidate)"] = [r for r in g["exact + candidate"] if r["grows"] == "saprotroph"]
     return g
 
 
@@ -182,8 +184,9 @@ def main():
     for name, tiers in TIERS.items():
         rows = rain_rule([r for r in all_recs if r["tier"] in tiers])
         rain[name] = rain_table(rows); per[f"rain {name}"] = rows
-    rows = rain_rule([r for r in all_recs if r["tier"] in ("exact", "candidate") and (r["genus"] or "") in KEEP])
-    rain["tree mushrooms (exact + candidate)"] = rain_table(rows)
+    for name, grows in (("tree mushrooms (exact + candidate)", "tree mushroom"), ("saprotrophs (exact + candidate)", "saprotroph")):
+        rows = rain_rule([r for r in all_recs if r["tier"] in ("exact", "candidate") and r["grows"] == grows])
+        rain[name] = rain_table(rows)
     out["rain_rule"] = rain
     (RESULTS / "summary.json").write_text(json.dumps(out, indent=1, default=float))
     (RESULTS / "tests.json").write_text(json.dumps(per, indent=0, default=float))

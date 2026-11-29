@@ -66,7 +66,7 @@ def main():
     for r_ in finds():
         if r_["year"] != 2026 or r_["date"] > dates[-1]: continue
         t, i = dates.index(r_["date"]), pos[(r_["row"], r_["col"])]
-        fs.append(dict(date=r_["date"], tier=r_["tier"], name=r_["species"] or r_["genus"] or "mushroom (no name)",
+        fs.append(dict(date=r_["date"], tier=r_["tier"], grows=r_["grows"], name=r_["species"] or r_["genus"] or "mushroom (no name)",
                        lon=round(r_["lon"], 5), lat=round(r_["lat"], 5), acc=r_["accuracy_m"], src=r_["source"],
                        tree=r_["tm_tree_cover"], scores={v: int(maps[v][t, i]) for v in V},
                        forest={v: bool(sq[f"forest_{v}"][i]) for v in V}))

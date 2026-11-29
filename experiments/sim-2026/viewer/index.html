@@ -57,6 +57,7 @@
     <button data-t="exact" aria-pressed="true"><span class="dot" style="background:#d6336c"></span> Exact</button>
     <button data-t="candidate" aria-pressed="true"><span class="dot" style="background:#f08c00"></span> Candidate</button>
     <button data-t="any_mushroom" aria-pressed="true"><span class="dot" style="background:#7048e8"></span> Any mushroom</button>
+    <button data-t="saprotroph" aria-pressed="true"><span class="dot" style="background:#8a5a2b"></span> Saprotroph (wood, litter)</button>
   </div>
   <div class="row"><label><input type="checkbox" id="near"> also show finds 3 days either side (paler)</label></div>
   <div class="bar" aria-hidden="true"></div>
@@ -70,7 +71,7 @@ const WHAT = {
   live: "Live map as it is: 2018 forest, live settings.",
   lab: "Lab: 2018 forest + 15% pine squares, cooler 6–13 °C band, no water gate, 2× shade. (Picked on data that included 2026.)",
   new: "2025 tree map (15%+ tree cover) as the forest, live settings.",
-  tuned: "Lab forest, settings picked on finds up to 2025 only: 4–10 °C band, no water gate, 2× shade.",
+  tuned: "Lab forest, settings picked on finds up to 2025 only: 4–10 °C band, no water gate, 2× shade. (Now the lab map's score.)",
 };
 const STOPS = [[0, [35, 65, 63]], [30, [62, 107, 87]], [50, [126, 159, 85]], [65, [227, 194, 74]], [80, [255, 160, 64]], [100, [255, 90, 54]]];
 const ALPHA = [[0, 0.62], [50, 0.7], [65, 0.85], [80, 0.95], [100, 0.95]];
@@ -93,7 +94,7 @@ async function monthData(v, m) {
 
 const canvas = document.createElement("canvas"); canvas.width = meta.width; canvas.height = meta.height;
 const ctx = canvas.getContext("2d"); const img = ctx.createImageData(meta.width, meta.height);
-const state = { v: "live", m: 0, d: 0, tiers: new Set(["exact", "candidate", "any_mushroom"]), near: false, playing: null };
+const state = { v: "live", m: 0, d: 0, tiers: new Set(["exact", "candidate", "any_mushroom", "saprotroph"]), near: false, playing: null };
 
 const protocol = new pmtiles.Protocol(); maplibregl.addProtocol("pmtiles", protocol.tile);
 const A = "https://protomaps.github.io/basemaps-assets";
@@ -123,7 +124,9 @@ async function draw() {
   $("daylabel").textContent = new Date(date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   $("what").textContent = WHAT[state.v];
   const t0 = new Date(date + "T12:00:00").getTime(), D = 86400000;
-  const feats = finds.features.filter((x) => state.tiers.has(x.properties.tier)).map((x) => {
+  // saprotrophs (dead wood or plant litter) are their own group: brown, switched on and off on their own
+  const feats = finds.features.filter((x) => state.tiers.has(x.properties.tier)
+    && (x.properties.grows !== "saprotroph" || state.tiers.has("saprotroph"))).map((x) => {
     const dd = Math.round((new Date(x.properties.date + "T12:00:00").getTime() - t0) / D);
     return { ...x, properties: { ...x.properties, off: dd } };
   }).filter((x) => x.properties.off === 0 || (state.near && Math.abs(x.properties.off) <= 3));
@@ -138,14 +141,14 @@ map.on("load", () => {
   map.addSource("finds", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({ id: "finds", type: "circle", source: "finds", paint: {
     "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 9],
-    "circle-color": ["match", ["get", "tier"], "exact", "#d6336c", "candidate", "#f08c00", "#7048e8"],
+    "circle-color": ["case", ["==", ["get", "grows"], "saprotroph"], "#8a5a2b", ["match", ["get", "tier"], "exact", "#d6336c", "candidate", "#f08c00", "#7048e8"]],
     "circle-opacity": ["case", ["==", ["get", "off"], 0], 1, 0.4],
     "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
   map.on("click", "finds", (e) => {
     const p = e.features[0].properties, obj = (x) => (typeof x === "string" ? JSON.parse(x) : x);
     const sc = obj(p.scores), fo = obj(p.forest);
     const rows = meta.versions.map((v) => `<tr><td>${v}</td><td><b style="display:inline">${fo[v] ? sc[v] : "–"}</b></td><td>${fo[v] ? "" : "not its forest"}</td></tr>`).join("");
-    new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setHTML(`<div class="pop"><b>${p.name}</b>${p.date} · ${p.tier}` +
+    new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setHTML(`<div class="pop"><b>${p.name}</b>${p.date} · ${p.tier} · ${p.grows}` +
       `${p.acc != null && p.acc !== "null" ? ` · ±${Math.round(p.acc)} m` : ""}<br>Tree cover here (2025 map): ${p.tree == null || p.tree === "null" ? "?" : Math.round(p.tree * 100) + "%"}` +
       `<table><tr><td colspan="3">Score on the find day</td></tr>${rows}</table></div>`).addTo(map);
   });

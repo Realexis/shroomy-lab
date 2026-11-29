@@ -23,6 +23,11 @@ from shroomy.score import factors as F                       # noqa: E402
 from shroomy.score.today import day_factors, water_gate      # noqa: E402
 
 S = config.load("scoring")["score"]
+# The lab's scoring.yaml can now be switched to "tuned" (site/scripts/lab-score.py). This experiment always
+# starts from the LIVE settings (= git tag lab-score-old), pinned here so a switch never changes its results.
+S["temperature"] = {**S["temperature"], "zero_at_c": 3, "best_from_c": 8, "best_to_c": 18, "zero_again_c": 24}
+S["water_gate"] = {**S["water_gate"], "enabled": True}
+S["weights"] = {**S["weights"], "shade": 0.10}
 WEIGHTS = S["weights"]
 TREES = S["general_map_trees"]
 RNG_SEED = 2026
@@ -128,6 +133,27 @@ def score(f, inp, gate, ok, recipe):
 
 # ------------------------------------------------------------------ finds and events
 TIERS = {"exact": ("exact",), "exact + candidate": ("exact", "candidate"), "any_mushroom": ("any_mushroom",)}
+
+# How a find grows (Real, 29 Nov: saprotrophs = on dead wood or plant litter, a separate group).
+# Only the lab's OWN lists are used (reports/backtest-groups.md), nothing guessed:
+#   tree mushroom = the back-test KEEP list;  saprotroph = "On wood" list + "Ground decomposers" list
+#   (experiments/02-backtest/backtest.py GROUND), or no genus but the photo check saw it on wood.
+#   Everything else (dung, no genus, genera the lab has not sorted yet) = "not sorted".
+WOOD = {"Stereum", "Tulasnella", "Sistotrema", "Crepidotus", "Phellinus", "Gymnopilus", "Inocutis", "Auricularia",
+        "Dacrymyces", "Pleurotus", "Schizophyllum", "Botryobasidium", "Coniophora", "Rhizoctonia", "Laetiporus",
+        "Ganoderma", "Fomes", "Fomitiporia", "Fuscoporia", "Porodaedalea", "Armillaria", "Omphalotus", "Trametes",
+        "Exidia", "Tremella", "Phaeotremella", "Calocera", "Chondrostereum", "Byssomerulius", "Sistotremastrum",
+        "Elfvingia", "Scutellinia", "Sarcoscypha"}
+
+
+def growth_group(genus, substrate=None):
+    sys.path.insert(0, str(LAB / "experiments/02-backtest"))
+    bt = __import__("backtest")
+    g = genus or ""
+    if g in bt.KEEP: return "tree mushroom"
+    if g in WOOD or g in bt.GROUND: return "saprotroph"
+    if not g and substrate == "wood": return "saprotroph"
+    return "not sorted"
 
 
 def finds():

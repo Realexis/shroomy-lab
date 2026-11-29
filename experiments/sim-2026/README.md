@@ -14,5 +14,11 @@ Run (from the lab folder, in this order; each step takes seconds):
    `site/pipeline/.venv/bin/python experiments/sim-2026/viewer/serve.py` and open http://127.0.0.1:5191/.
    It shows exact find spots: **never publish it**. It is not part of the lab site build.
 
+8. `../../site/pipeline/.venv/bin/python access.py`: does the cold preference follow walkers? (roads / paths /
+   altitude-matched WHERE test, and where people record anything) → `results/access.json`.
+
+The lab MAP's own score is switched with `site/scripts/lab-score.py old|tuned` (git tag `lab-score-old`).
+This experiment pins the live settings in `sim.py`, so the switch never changes its results.
+
 Shared code: `sim.py` (versions, weather series, one day's score, events, win rates).
 Git-ignored: `weather/`, `results/`, `viewer/data/` and everything in `data/finds/`.

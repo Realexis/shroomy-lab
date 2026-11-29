@@ -7,6 +7,7 @@ Out: data/finds/finds_sim2026.json (git-ignored, private: exact find spots)
        px_row, px_col  its 10 m pixel in the 2025 tree map
        tm_tree_cover, tm_pine, tm_oak, tm_other, tm_confidence  (that pixel; shares 0-1, NaN = no data)
        forest_live / forest_lab / forest_new   inside each version's scored forest (partner tree, open)
+       grows           tree mushroom / saprotroph (dead wood or plant litter) / not sorted (sim.growth_group)
 Run: site/pipeline/.venv/bin/python experiments/sim-2026/load_finds.py
 """
 import csv, json, math, sys
@@ -19,9 +20,13 @@ from pyproj import Transformer
 
 LAB = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(LAB / "experiments/sim-2026"))
-from sim import VERSIONS, forest_mask, load_hab           # noqa: E402
+from sim import VERSIONS, forest_mask, growth_group, load_hab   # noqa: E402
 
 SRC = LAB / "data/finds/finds_for_lab.csv"
+# substrate seen in the photo check (only for finds without a species), from the finds project's own file
+_FP = LAB.parent / "cyprus-mushroom-finds/data/finds.json"
+_fp = json.load(open(_FP)) if _FP.exists() else {"records": []}
+SUBSTRATE = {r["id"]: r.get("substrate") for r in (_fp["records"] if isinstance(_fp, dict) else _fp)}
 OUT = LAB / "data/finds/finds_sim2026.json"
 TREEMAP = next((LAB / "data/tree_mix").rglob("shroomy_tree_mix_10m_2025.tif"))
 BANDS = ("tree_cover", "pine", "oak", "other", "confidence")
@@ -49,6 +54,8 @@ def main():
                        px_row=int(pr), px_col=int(pc),
                        **{f"tm_{b}": (None if math.isnan(v) else round(v, 4)) for b, v in vals.items()},
                        **{f"forest_{v}": bool(m[row, col]) for v, m in masks.items()})
+            rec["substrate"] = SUBSTRATE.get(r["id"])
+            rec["grows"] = growth_group(r["genus"], rec["substrate"])
             out.append(rec)
     OUT.write_text(json.dumps({"made_from": SRC.name, "rows": len(out), "records": out}, indent=0))
     tiers = Counter(r["tier"] for r in out)
@@ -59,6 +66,7 @@ def main():
         print(f"  {t:13s} n={len(sub):3d}  2026={sum(r['year'] == 2026 for r in sub):3d}  "
               f"tree cover>0: {np.nansum(tc > 0):3.0f}  median cover {np.nanmedian(tc):.2f}  "
               + "  ".join(f"in {v} forest {sum(r[f'forest_{v}'] for r in sub)}" for v in VERSIONS))
+    print("  2026 by how they grow:", dict(Counter((r["tier"], r["grows"]) for r in out if r["year"] == 2026)))
 
 
 if __name__ == "__main__":
