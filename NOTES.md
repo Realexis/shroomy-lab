@@ -209,3 +209,13 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - Works in Oct, Nov, Feb–Apr; **fails in Dec–Jan** (the busiest months). Finds sit in denser (tree cover 46% vs 32%), slightly mixed forest, with less pine than random.
 - `experiments/typical-forest/run.py` (~5 min; random circles cached). Local-only viewer page `viewer/typical.html`. **Decision: none** (Real decides).
 - **Update: new finds added** (Real: "add the new finds… and test again"). No new GPS spots exist; the 299 new "near" (1–5 km, museum/DNA/papers) mushrooms are tested with circles as wide as their place uncertainty vs same-size random forest circles. Village-level, saprotrophs out (185): live 51%, **tuned 57%**; tree mushrooms (80): **tuned 62%** vs live 52%. All mushrooms incl. saprotrophs (GPS 195): tuned 58% vs live 50%. Per month (GPS + village): tuned good in Oct/Nov/Apr, **Jan still a coin toss, Sep worse than chance**. Viewer: saprotroph and village-level switches.
+
+---
+
+## 2026-11-29 — Tournament of Maps → `reports/TOURNAMENT-REPORT.md`
+- Real's brief: many versions of the map compete on one fair test (typical year inside the forest, months + two-week windows, 25 m circles); each round's lessons design the next. Lab only.
+- `experiments/tournament/`: `cube.py` (weather + layers once), `harness.py` (any version in seconds; checks: paired vs tuned, 2026 held out, leave one year / area out, same height / area / access), `versions.py` + `run.py <round>`, `tune.py` (fair picks on 2025-and-earlier finds), `final.py`, `visuals.py`, `LOG.md`, `versions.csv` (45 versions, settings + totals).
+- 4 rounds + final. **Champion "not Calabrian pine"** (temperature + tree cover + share of canopy not Calabrian pine): 72% vs tuned 59% vs live 50%; **mixed forest** 70% (tie). On 185 village-level finds never seen: 70–71% vs tuned 57%.
+- Learned: WHERE is mostly forest type (no-weather map 68%); rain adds nothing to WHERE; Dec–Jan fixed by forest type, not a warmer band; "colder" follows walkers; result holds at same height, area and path distance.
+- Local viewer `typical.html`: 🏆 top-3 buttons + "rank in forest" colouring. Instagram pictures in `experiments/tournament/visuals/` (no find spots).
+- **Decision: none** (Real decides). Nothing live changed; the lab map score is unchanged (still tuned).

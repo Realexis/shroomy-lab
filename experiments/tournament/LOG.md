@@ -255,3 +255,22 @@ Per month and area (exact + candidate):
 tuned is still slightly ahead (80% vs 73–77%). Lessons are getting smaller (+2 per round): **time for the final.**
 
 **Next: the final** (see the plan sent to Real; run only after Real says go).
+
+---
+
+## The final (29 Nov 2026)
+**Finalists:** live, tuned, mixed forest (Round 3 leader), not Calabrian pine (Round 4 leader), forest only (no
+weather). Every check so far + one new: the **185 village-level finds** (museum / DNA / papers, place known to 1–5 km,
+`typical-forest/run.py` near test), never used by any round.
+
+| finalist | exact | e + c | 2-week | village-level (185) | vs tuned |
+|---|---|---|---|---|---|
+| 🥇 Not Calabrian pine | 72% | 72% | 71% | 70% (65–75) | +13 (+5..+21) |
+| 🥈 Mixed forest | 70% | 70% | 70% | **71%** (66–76) | +11 (+4..+18) |
+| 🥉 Forest only, no weather | 66% | 68% | 67% | 68% (63–73) | +9 (+2..+18) |
+| Tuned | 58% | 59% | 61% | 57% (50–64) | – |
+| Live | 48% | 50% | 54% | 51% (45–58) | −9 |
+
+**Lessons:** the village-level finds confirm the forest-type maps (+13 to +14 over tuned on finds never seen). 🥇 and
+🥈 are a tie. New weak spot by two-week windows: mid-January to February (46–55%, 6–9 finds per window). New rounds
+now teach only small things, so the tournament stops here. Report: `reports/TOURNAMENT-REPORT.md`.

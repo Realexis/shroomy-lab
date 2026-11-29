@@ -46,6 +46,11 @@
     <button data-k="live" aria-pressed="true">Live score</button>
     <button data-k="tuned" aria-pressed="false">Tuned score</button>
   </div>
+  <div class="row grp" id="rec2" role="group" aria-label="Tournament top 3"></div>
+  <div class="row grp" id="col" role="group" aria-label="Colour by">
+    <button data-k="score" aria-pressed="true">Colour: score</button>
+    <button data-k="rank" aria-pressed="false">Colour: rank in forest this month</button>
+  </div>
   <div class="row grp" id="for" role="group" aria-label="Forest layer">
     <button data-k="2018" aria-pressed="true">Old forest (2018)</button>
     <button data-k="new" aria-pressed="false">New tree map (15%)</button>
@@ -74,14 +79,31 @@ for (let s = 0; s <= 100; s++) { const c = lerp(STOPS, s); LUT.set([c[0], c[1], 
 const get = async (u, bin) => { const r = await fetch(u); return bin ? new Uint8Array(await r.arrayBuffer()) : r.json(); };
 const meta = await get("data/meta.json"), tmeta = await get("data/typ_meta.json");
 const idx = new Uint16Array((await get("data/index.bin", true)).buffer);
-const maps = { live: await get("data/typ_live.bin", true), tuned: await get("data/typ_tuned.bin", true) };
+const maps = {};
+for (const k of tmeta.recipes) { try { maps[k] = await get(`data/typ_${k}.bin`, true); } catch (e) { /* not built */ } }
+// Tournament of Maps top 3 (experiments/tournament/final.py): extra buttons
+for (const k of tmeta.recipes.filter((k) => !["live", "tuned"].includes(k) && maps[k])) {
+  const b = document.createElement("button"); b.dataset.k = k; b.setAttribute("aria-pressed", "false");
+  b.textContent = "🏆 " + ((tmeta.names || {})[k] || k); document.getElementById("rec2").appendChild(b);
+}
+const rankCache = {};
+function ranked(k, m, f) {          // percentile (0-100) of each forest square among this month's forest squares
+  const key = `${k}|${m}|${st.for}`; if (rankCache[key]) return rankCache[key];
+  const N = meta.squares, a = maps[k], vals = [];
+  for (let s = 0; s < N; s++) if (f[s]) vals.push(a[m * N + s]);
+  vals.sort((x, y) => x - y);
+  const out = new Uint8Array(N), lo = (v) => { let a = 0, b = vals.length; while (a < b) { const c = (a + b) >> 1; if (vals[c] < v) a = c + 1; else b = c; } return a; };
+  const hi = (v) => { let a = 0, b = vals.length; while (a < b) { const c = (a + b) >> 1; if (vals[c] <= v) a = c + 1; else b = c; } return a; };
+  for (let s = 0; s < N; s++) if (f[s]) { const v = a[m * N + s]; out[s] = Math.round(100 * (lo(v) + hi(v)) / 2 / vals.length); }
+  return (rankCache[key] = out);
+}
 const forest = { "2018": await get("data/typ_forest_2018.bin", true), new: await get("data/typ_forest_new.bin", true) };
 const finds = await get("data/typ_finds.json");
 const MNUM = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 const FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const canvas = document.createElement("canvas"); canvas.width = meta.width; canvas.height = meta.height;
 const ctx = canvas.getContext("2d"), img = ctx.createImageData(meta.width, meta.height);
-const st = { rec: "live", for: "2018", m: 0, playing: null, show: new Set(["near"]) };
+const st = { rec: "live", for: "2018", m: 0, playing: null, show: new Set(["near"]), col: "score" };
 
 const protocol = new pmtiles.Protocol(); maplibregl.addProtocol("pmtiles", protocol.tile);
 const A = "https://protomaps.github.io/basemaps-assets";
@@ -95,7 +117,8 @@ window.map = map;
 const $ = (id) => document.getElementById(id);
 
 function draw() {
-  const N = meta.squares, arr = maps[st.rec], f = forest[st.for], off = st.m * N, px = img.data;
+  const N = meta.squares, f = forest[st.for], px = img.data;
+  const arr = st.col === "rank" ? ranked(st.rec, st.m, f) : maps[st.rec], off = st.col === "rank" ? 0 : st.m * N;
   for (let k = 0; k < idx.length; k++) {
     const s = idx[k], o = k * 4;
     if (s === 65535 || !f[s]) { px[o + 3] = 0; continue; }
@@ -137,9 +160,9 @@ map.on("load", () => {
   map.on("mouseleave", "finds", () => (map.getCanvas().style.cursor = ""));
   draw();
 });
-for (const [id, key] of [["rec", "rec"], ["for", "for"]]) $(id).addEventListener("click", (e) => {
+for (const [ids, key] of [[["rec", "rec2"], "rec"], [["for"], "for"], [["col"], "col"]]) for (const id of ids) $(id).addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return; st[key] = b.dataset.k;
-  $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw();
+  ids.forEach((i) => $(i).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)))); draw();
 });
 $("show").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k;
