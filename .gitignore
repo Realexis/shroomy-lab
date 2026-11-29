@@ -40,3 +40,5 @@ experiments/tree-mix/results/test_*.json
 experiments/sim-2026/weather/
 experiments/sim-2026/results/
 experiments/sim-2026/viewer/data/
+# Typical year inside the forest: monthly maps, per-find rows and viewer data stay on this Mac (private)
+experiments/typical-forest/results/

@@ -200,3 +200,11 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - Not on the phone copy yet: needs Real's OK (`PUBLISH_FINDS=1 bash publish.sh`).
 - **Public vs full (Real, 29 Nov: exact spots stay private).** `make_public_finds.py` writes the public copies `site/web/public/data/finds.json` + `lab_year_finds.geojson`: every spot that could be exact (exact, likely exact, within 1 km, or no accuracy value; plus anything within 150 m of one) is moved to a fixed point in its 1 km square (≤ ~0.96 km off; same square = same point, so averaging can't find it), drawn as a ring, with link, photo, id, observer, place text and day removed. 2,131 of 2,682 moved; rings and source-blurred spots unchanged. The full files (exact dots) are in `site/data/web-private/` (git-ignored) and only the local dev server shows them. `check_public.py <folder>` fails if any built file has a point within 30 m of a real spot; `publish.sh` now runs it on every publish.
 - **Lab test rule:** 25 m circle tests use only exact + likely-exact finds. Ring records (5 km or rougher) are for month and area checks only.
+
+---
+
+## 2026-11-29 — One typical year, inside the forest → `reports/TYPICAL-YEAR-FOREST-REPORT.md`
+- Real's brief: 12 monthly maps (Dec 2025 – Nov 2026, real weather), all finds' month + place in one year, inside the forest only, 25 m circles, saprotrophs out; live / tuned / tuned + new tree map.
+- Inside the forest: **live = coin toss (51%)**, **tuned 59% (+9 vs live, +3..+14; +6 at the same altitude)**, tuned + new trees 55%. Top 10%: tuned 18–23% vs live 5–7%.
+- Works in Oct, Nov, Feb–Apr; **fails in Dec–Jan** (the busiest months). Finds sit in denser (tree cover 46% vs 32%), slightly mixed forest, with less pine than random.
+- `experiments/typical-forest/run.py` (~5 min; random circles cached). Local-only viewer page `viewer/typical.html`. **Decision: none** (Real decides).
