@@ -213,6 +213,31 @@ def soak_age():
 
 
 @lru_cache(None)
+def first_soak_age(mm):
+    """weather tournament: days since the season's first soaking rain (3-day sum >= mm ending on a wet day; season
+    from 1 Sep), per square per score day; -1 = none yet"""
+    P = CUBE.P().astype("float64")
+    c = np.concatenate([np.zeros((CUBE.n, 1)), np.cumsum(P, axis=1)], axis=1)
+    s3 = np.zeros_like(P); s3[:, 2:] = c[:, 3:] - c[:, :-3]
+    soak = (s3 >= mm) & (P >= 1.0)
+    dts = [date.fromisoformat(d) for d in CUBE.dates]
+    out = np.full((CUBE.n, len(CUBE.days)), -1, "int32"); first = np.full(CUBE.n, -1)
+    for i, d in enumerate(dts):
+        if d.month == 9 and d.day == 1: first[:] = -1
+        new = (first < 0) & soak[:, i]; first[new] = i
+        if i >= CUBE.d0: out[:, i - CUBE.d0] = np.where(first >= 0, i - first, -1)
+    return out
+
+
+@lru_cache(None)
+def L_when3():
+    """weather tournament WHEN winner: (temperature + season x altitude + first 15 mm autumn rain growing window) / 3"""
+    age = first_soak_age(15).astype("float64")
+    bump = np.where(age < 0, 0.0, np.minimum(np.clip((age - 7) / 7.0, 0, 1), np.clip(1 - (age - 75) / 30.0, 0, 1)))
+    return ((L_temperature((1, 4, 10, 16), 7, 0.1) + L_season("") + bump) / 3).astype("float32")
+
+
+@lru_cache(None)
 def L_rain_rule(a, b, c):
     age = soak_age()
     up = F.ramp(age, a, b); down = np.where(age > c, np.clip(1 - (age - c) / 30.0, 0, 1), 1.0)
@@ -250,6 +275,13 @@ def layer(name, s):
     if name == "soil_moisture": return L_soil(*s["soil"])
     if name == "season_altitude": return L_season(json.dumps(s["season_table"]) if s["season_table"] else "")
     if name == "rain_rule": return L_rain_rule(*s["rain_rule"])
+    if name == "when3": return L_when3()
+    if name.startswith("whenvar:"):                # weather tournament Round 5: WHEN variants, e.g. "whenvar:temp+first15"
+        age = first_soak_age(15).astype("float64")
+        bump = np.where(age < 0, 0.0, np.minimum(np.clip((age - 7) / 7.0, 0, 1), np.clip(1 - (age - 75) / 30.0, 0, 1)))
+        parts = {"temp": lambda: L_temperature((1, 4, 10, 16), 7, 0.1), "season": lambda: L_season(""), "first15": lambda: bump}
+        ps = name.split(":")[1].split("+")
+        return (sum(parts[p]() for p in ps) / len(ps)).astype("float32")
     if name in ("tree_cover", "mixed", "altitude", "oak", "other", "not_calabrian", "black_pine", "golden_oak"): return L_static(name, *s[name] if name in s else (None, None))
     return L_static(name)
 

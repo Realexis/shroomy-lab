@@ -257,6 +257,14 @@ def last_soak_age(mm):
     return out
 
 
+@lru_cache(None)
+def last_wet_age(mm):
+    P = DATA.z["P"]; out = np.zeros((DATA.n, DATA.D)); last = np.zeros(DATA.n)
+    for t in range(DATA.D):
+        wet = np.nan_to_num(P[:, t]) >= mm; last = np.where(wet, 0, last + 1); out[:, t] = last
+    return out
+
+
 def bump(age, wait, peak_to, fade):
     """growing window: 0 until `wait` days, full from wait+7 to peak_to, then fades to 0 over `fade` days"""
     a = age.astype("float64")
@@ -288,11 +296,26 @@ def L(lay):
     if k == "shade": return np.broadcast_to(DATA.z["shade"][:, None], (DATA.n, DATA.D))
     if k == "first_soak": return bump(first_soak_age(a[0]), *a[1:])
     if k == "last_soak": return bump(last_soak_age(a[0]), *a[1:])
+    if k == "first_soak_island":                  # Round 4: the same date for the whole island (no local weather)
+        age = first_soak_age(a[0])[DATA.rand]
+        med = np.round(np.median(np.where(age >= 0, age, np.nan), axis=0))
+        med = np.where(np.isfinite(med), med, -1).astype("int32")
+        return np.broadcast_to(bump(med[None, :], *a[1:]), (DATA.n, DATA.D))
     if k == "where":                              # the lab's WHERE (🥈): its temperature part moves with time
         W = config.load("scoring")["where"]
         ff = WH.forest_factors({kk: DATA.z[f"tr_{kk}"] for kk in ("tree_cover", "pine", "oak", "other")}, W)
         return WH.where_score(temperature((1, 4, 10, 16)), {kk: v[:, None] for kk, v in ff.items()}, W)
+    if k == "simple3":                            # the WHEN winner: (temperature + season table + first 15 mm rain) / 3
+        return (temperature((1, 4, 10, 16)) + season_table() + bump(first_soak_age(15), 7, 75, 30)) / 3
+    if k == "when_var":                           # Round 5: WHEN variants for combining (a[0] = which parts)
+        parts = {"temp": lambda: temperature((1, 4, 10, 16)), "season": season_table, "first15": lambda: bump(first_soak_age(15), 7, 75, 30)}
+        return sum(parts[p]() for p in a[0]) / len(a[0])
     if k == "calendar": return calendar()
+    if k == "calendar_loyo": return calendar_loyo()
+    if k == "frostfree": return 1 - np.clip(frost(a[0]) / a[1], 0, 1)          # no frost days in the last n days
+    if k == "dryspell":                                                         # days since the last wet day (>= mm)
+        age = last_wet_age(a[0]); return np.clip(1 - (age - a[1]) / (a[2] - a[1]), 0, 1)
+    if k == "mild": return F.trapezoid(t_mean(a[0]), *a[1])                       # mean temperature over n days
     if k == "gate":                               # live's water gate (biggest 3-day soak of the last 30 days, fading)
         s = soak3(); best = np.zeros((DATA.n, DATA.D))
         for age in range(31):
@@ -311,6 +334,19 @@ def calendar():
     k = np.array([window_of(d)[1] for d in DATA.days])
     v = (cnt / cnt.max())[k]
     return np.broadcast_to(v[None, :], (DATA.n, DATA.D)).astype("float32")
+
+
+@lru_cache(None)
+def calendar_loyo():
+    """the usual season learned from the OTHER years only (each year scored by a calendar that never saw it)"""
+    k = np.array([window_of(d)[1] for d in DATA.days]); yr = np.array([d.year for d in DATA.days])
+    out = np.zeros(DATA.D, "float32")
+    for y in np.unique(yr):
+        cnt = np.zeros(26)
+        for w, fy in zip(FINDS["w"], FINDS["year"]):
+            if fy != y: cnt[DATA.windows[w][1]] += 1
+        out[yr == y] = (cnt / cnt.max())[k[yr == y]]
+    return np.broadcast_to(out[None, :], (DATA.n, DATA.D))
 
 
 def window_means(spec):

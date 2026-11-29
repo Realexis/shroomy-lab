@@ -219,3 +219,14 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - Learned: WHERE is mostly forest type (no-weather map 68%); rain adds nothing to WHERE; Dec–Jan fixed by forest type, not a warmer band; "colder" follows walkers; result holds at same height, area and path distance.
 - Local viewer `typical.html`: 🏆 top-3 buttons + "rank in forest" colouring. Instagram pictures in `experiments/tournament/visuals/` (no find spots).
 - **Decision: none** (Real decides). Nothing live changed; the lab map score is unchanged (still tuned).
+
+---
+
+## 2026-11-29 — Weather tournament ("when") → `reports/WEATHER-TOURNAMENT-REPORT.md`
+- Real's brief: map = FOREST (where) × WEATHER READINESS (when); rain must be part of it. Lab only.
+- **Step 0:** the 🥈 "Mixed forest" is the lab's WHERE in code (`site/pipeline/shroomy/score/where.py`, `where:` in scoring.yaml, `site/data/processed/trees_250m.tif`). Old score tagged `lab-score-tuned`. **The lab map still shows tuned** (not rebuilt).
+- `experiments/weather-tournament/`: WHEN test on real dates (2022–26, two-week windows, 9 km weather spread to squares, effort-weighted by iNaturalist outings), 5 rounds + combine, 58 versions (`versions.csv`).
+- **WHEN winner:** temperature + season × altitude + "first 15 mm autumn rain, then a growing window": 80% vs tuned 75%, all 4 years. Fair calendar (no weather) 69%, 50% on 2026. One island-wide rain date: −4 (local weather matters).
+- **Final:** `100 × WHERE × (0.5 + 0.5 × WHEN)` (WHEN = season + first-rain window): WHEN 80%, WHERE 68%, village-level 72% (tuned 75 / 59 / 57). 2026 timing only +1 over tuned.
+- Viewer: `season.html` (week by week, 1 Sep 2025 – 28 Nov 2026). Pictures in `experiments/weather-tournament/visuals/`.
+- Live change prepared, NOT applied: `reports/LIVE-CHANGE-PROPOSAL.md`. **Decision: Real's.**

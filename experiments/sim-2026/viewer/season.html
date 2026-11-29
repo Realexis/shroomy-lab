@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Season week by week</title>
+<!-- LOCAL ONLY: shows exact find spots. Never publish this page or its data folder. Serve with serve.py. -->
+<link rel="stylesheet" href="/lib/maplibre/maplibre-gl.css">
+<script src="/lib/pmtiles/pmtiles.js"></script>
+<script src="/lib/basemaps/basemaps.js"></script>
+<style>
+  :root { --ink: #1b2620; --soft: #4f5f55; --bg: #f3f0e7; --card: #fffdf7; --line: #d8d2c2; --accent: #1f5f8a; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  .safety { position: absolute; z-index: 3; top: 0; left: 0; right: 0; background: #7a1f1f; color: #fff; font-weight: 700;
+    font-size: 13px; padding: 6px 12px; text-align: center; }
+  .panel { position: absolute; z-index: 2; left: 12px; bottom: 28px; width: min(380px, calc(100% - 24px)); background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.18); padding: 10px 12px; }
+  .panel h1 { font-size: 16px; margin: 0 0 2px; }
+  .local { color: #7a1f1f; font-weight: 700; font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .row label { color: var(--soft); font-weight: 700; }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); min-width: 160px; }
+  .grp button, #play { font: inherit; font-weight: 700; border: 1px solid var(--line); background: transparent;
+    color: var(--soft); border-radius: 999px; padding: 4px 10px; min-height: 32px; cursor: pointer; }
+  .grp button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #play { background: var(--accent); color: #fff; border-color: var(--accent); min-width: 44px; }
+  .month { font-size: 20px; font-weight: 800; }
+  .bar { height: 10px; border-radius: 5px; margin-top: 8px;
+    background: linear-gradient(90deg, #23413f 0%, #3e6b57 30%, #7e9f55 50%, #e3c24a 65%, #ffa040 80%, #ff5a36 100%); }
+  .scale { display: flex; justify-content: space-between; color: var(--soft); font-size: 12px; }
+  .what { color: var(--soft); font-size: 13px; margin-top: 6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
+  a { color: var(--accent); font-weight: 700; }
+  .maplibregl-popup-content { font: 14px/1.35 system-ui, sans-serif; color: var(--ink); }
+  .pop b { display: block; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="safety">Conditions only. Never eat a wild mushroom based on this map, an app or an AI. Emergency 112 · Poison Centre 1401</div>
+<div class="panel">
+  <h1>Season week by week (forest × weather)</h1>
+  <div class="local">Lab, this Mac only. Exact find spots: never share. <a href="/typical.html">Typical year →</a></div>
+  <div class="row grp" id="rec" role="group" aria-label="Which map">
+    <button data-k="final" aria-pressed="true">Forest × weather</button>
+    <button data-k="weather" aria-pressed="false">Weather only</button>
+    <button data-k="where" aria-pressed="false">Forest only</button>
+    <button data-k="tuned" aria-pressed="false">Tuned (today's lab)</button>
+  </div>
+  <div class="row"><label for="wk">Week</label><input id="wk" type="range" min="0" value="0" step="1">
+    <button id="play" aria-label="Play">▶</button></div>
+  <div class="row"><span class="month" id="wlabel">…</span></div>
+  <div class="what" id="wx"></div>
+  <div class="row grp" id="show" role="group" aria-label="Finds">
+    <button data-k="finds" aria-pressed="true"><span class="dot" style="background:#d6336c"></span> Finds that week</button>
+  </div>
+  <div class="bar" aria-hidden="true"></div>
+  <div class="scale"><span>Poor</span><span>Very good conditions (week average)</span></div>
+  <div class="what">Real weather, 1 Sep 2025 – 28 Nov 2026. Weather = season × altitude + "first 15 mm autumn rain, then a
+    growing window" (wait 1 week, full to ~11 weeks, then fades). Final = forest × (0.5 + 0.5 × weather).</div>
+</div>
+<script type="module">
+import * as maplibregl from "/lib/maplibre/maplibre-gl.mjs";
+const STOPS = [[0, [35, 65, 63]], [30, [62, 107, 87]], [50, [126, 159, 85]], [65, [227, 194, 74]], [80, [255, 160, 64]], [100, [255, 90, 54]]];
+const ALPHA = [[0, 0.62], [50, 0.7], [65, 0.85], [80, 0.95], [100, 0.95]];
+const lerp = (st, x) => { for (let i = 1; i < st.length; i++) if (x <= st[i][0]) { const [a, va] = st[i - 1], [b, vb] = st[i], k = (x - a) / (b - a);
+  return Array.isArray(va) ? va.map((c, j) => c + (vb[j] - c) * k) : va + (vb - va) * k; } return st[st.length - 1][1]; };
+const LUT = new Uint8ClampedArray(101 * 4);
+for (let s = 0; s <= 100; s++) { const c = lerp(STOPS, s); LUT.set([c[0], c[1], c[2], Math.round(lerp(ALPHA, s) * 255)], s * 4); }
+const get = async (u, bin) => { const r = await fetch(u); return bin ? new Uint8Array(await r.arrayBuffer()) : r.json(); };
+const meta = await get("data/meta.json"), smeta = await get("data/season_meta.json");
+const idx = new Uint16Array((await get("data/index.bin", true)).buffer);
+const maps = {}; for (const k of smeta.maps) maps[k] = await get(`data/season_${k}.bin`, true);
+const forest = await get("data/season_forest.bin", true);
+const finds = await get("data/season_finds.json");
+const canvas = document.createElement("canvas"); canvas.width = meta.width; canvas.height = meta.height;
+const ctx = canvas.getContext("2d"), img = ctx.createImageData(meta.width, meta.height);
+const st = { rec: "final", w: 0, playing: null, finds: true };
+const NW = smeta.weeks.length; document.getElementById("wk").max = NW - 1;
+const protocol = new pmtiles.Protocol(); maplibregl.addProtocol("pmtiles", protocol.tile);
+const A = "https://protomaps.github.io/basemaps-assets";
+const map = new maplibregl.Map({ container: "map", bounds: [[32.25, 34.6], [33.5, 35.2]],
+  style: { version: 8, glyphs: `${A}/fonts/{fontstack}/{range}.pbf`, sprite: `${A}/sprites/v4/light`,
+    sources: { protomaps: { type: "vector", url: "pmtiles:///tiles/basemap.pmtiles",
+      attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>' } },
+    layers: basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "en" }).filter((l) => !/country|boundaries/.test(l.id)) } });
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+const $ = (id) => document.getElementById(id);
+const fmt = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function draw() {
+  const N = meta.squares, arr = maps[st.rec], off = st.w * N, px = img.data;
+  for (let k = 0; k < idx.length; k++) {
+    const s = idx[k], o = k * 4;
+    if (s === 65535 || !forest[s]) { px[o + 3] = 0; continue; }
+    const l = arr[off + s] * 4; px[o] = LUT[l]; px[o + 1] = LUT[l + 1]; px[o + 2] = LUT[l + 2]; px[o + 3] = LUT[l + 3];
+  }
+  ctx.putImageData(img, 0, 0);
+  const src = map.getSource("score"); if (src) { src.play(); requestAnimationFrame(() => requestAnimationFrame(() => src.pause())); }
+  const w = smeta.weeks[st.w], end = new Date(new Date(w.start + "T12:00:00").getTime() + 6 * 864e5).toISOString().slice(0, 10);
+  $("wk").value = st.w; $("wlabel").textContent = `${fmt(w.start)} – ${fmt(end)}`;
+  const m = +w.start.slice(5, 7), inSeason = m >= 9 || m <= 4;
+  $("wx").textContent = `Rain this week (middle of the forest): ${w.rain_mm.toFixed(0)} mm` +
+    (inSeason ? ` · first 15 mm autumn rain has reached ${Math.round(w.started * 100)}% of the forest` : "");
+  const feats = st.finds ? finds.features.filter((x) => x.properties.week === st.w) : [];
+  map.getSource("finds")?.setData({ type: "FeatureCollection", features: feats });
+}
+map.on("load", () => {
+  map.addSource("score", { type: "canvas", canvas, coordinates: meta.corners, animate: false });
+  map.addLayer({ id: "score", type: "raster", source: "score", paint: { "raster-resampling": "nearest", "raster-fade-duration": 0 } });
+  map.addSource("finds", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({ id: "finds", type: "circle", source: "finds", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 9],
+    "circle-color": ["case", ["==", ["get", "grows"], "saprotroph"], "#8a5a2b", ["match", ["get", "tier"], "exact", "#d6336c", "#f08c00"]],
+    "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
+  map.on("click", "finds", (e) => { const p = e.features[0].properties;
+    new maplibregl.Popup({ maxWidth: "260px" }).setLngLat(e.lngLat).setHTML(`<div class="pop"><b>${p.name}</b>${p.date} · ${p.tier} · ${p.grows}</div>`).addTo(map); });
+  draw();
+});
+$("rec").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.rec = b.dataset.k;
+  $("rec").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw(); });
+$("show").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.finds = !st.finds;
+  b.setAttribute("aria-pressed", String(st.finds)); draw(); });
+$("wk").addEventListener("input", (e) => { st.w = +e.target.value; draw(); });
+$("play").addEventListener("click", () => {
+  if (st.playing) { clearInterval(st.playing); st.playing = null; $("play").textContent = "▶"; return; }
+  $("play").textContent = "❚❚"; st.playing = setInterval(() => { st.w = (st.w + 1) % NW; draw(); }, 700);
+});
+</script>
+</body>
+</html>
