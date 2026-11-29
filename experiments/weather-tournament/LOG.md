@@ -111,3 +111,8 @@ first 15 mm rain window) / 2 (temperature is already in WHERE). Tied for best (t
 | live | 50% | 48% | 51% | 63% | 70% | 61% | 85% | 35 / 17 |
 
 Report: `reports/WEATHER-TOURNAMENT-REPORT.md`.
+
+## Re-run with OUR tree map as the forest outline (29 Nov 2026)
+All rounds re-run on the OLD 2018 outline and on OUR tree map (15% tree cover). The recipe does not change; OURS wins the
+head-to-head by about +7 for every recipe (mostly 2026 and the west). Log: `experiments/forest-outline/LOG.md`, report:
+`reports/FOREST-OUTLINE-REPORT.md`. This file and its versions.csv are unchanged (the old 2018-outline runs).

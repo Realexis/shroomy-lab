@@ -46,3 +46,5 @@ experiments/typical-forest/results/
 experiments/tournament/results/
 # Weather tournament: weather per find square, per-find results (private)
 experiments/weather-tournament/results/
+
+experiments/forest-outline/results/

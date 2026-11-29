@@ -77,9 +77,12 @@ def short(spec):
 
 
 # ------------------------------------------------------------------ the cube (weather + fixed layers)
+CUBE_PATH = RES / "cube.npz"      # the forest outline test sets this to its shared-ground cube (forest-outline/outline.py)
+
+
 class Cube:
     def __init__(self):
-        z = np.load(RES / "cube.npz")
+        z = np.load(CUBE_PATH)
         self.z = {k: z[k] for k in z.files}
         self.dates = [str(d) for d in self.z["dates"]]
         self.d0 = self.dates.index(SCORE_START.isoformat())
@@ -352,22 +355,48 @@ AREAS = None     # set by setup(): name -> (x, y) centre; each find goes to the 
 
 
 class Test:
-    def __init__(self):
+    """outline=None: the tournaments as they were (2018 forest). Forest outline test (experiments/forest-outline):
+    outline = old / ours15 / ..., mode = "own" (finds and random circles inside that outline, as before),
+    "same" / "same:<other>" (only finds inside BOTH this outline and old / <other>), "arena" (finds and random circles on the shared ground,
+    the same for every outline; squares outside the outline score 0, as on the map where they are not shown)."""
+    def __init__(self, outline=None, mode="own"):
         z = CUBE.z
+        self.outline, self.mode = outline, mode
         self.grid = np.full((560, 901), -1, "int64"); self.grid[z["rows"], z["cols"]] = np.arange(CUBE.n)
-        self.fm = np.zeros((560, 901), bool); self.fm[z["rows"], z["cols"]] = z["forest_2018"]
-        rand = json.loads((LAB / "experiments/typical-forest/results/random_circles.json").read_text())["2018"]
-        keep = [i for i, c in enumerate(rand["circ"]) if c]
-        self.rc = self._pad([rand["circ"][i] for i in keep])
-        self.r_band = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i]) for i in keep])
-        self.r_elev = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i], "elev") for i in keep])
-        self.r_area = np.array([nearest_area(rand["x"][i], rand["y"][i]) for i in keep])
+        G = lambda v: (lambda g: (g.__setitem__((z["rows"], z["cols"]), v), g)[1])(np.zeros((560, 901), bool))
+        self.zero = None
+        if outline is None:
+            self.fm = G(z["forest_2018"])
+        else:
+            partner = mode.split(":")[1] if mode.startswith("same:") else "old"     # "same:ours15" = inside old AND ours15
+            self.om, self.oldm = G(z[f"ol_{outline}"]), G(z[f"ol_{partner}"])
+            self.fm = G(z["ol_arena"]) if mode == "arena" else self.om
+            self.zero = z[f"ol_{outline}"].astype("float32")
+        if outline is None or (outline == "old" and mode != "arena"):
+            rand = json.loads((LAB / "experiments/typical-forest/results/random_circles.json").read_text())["2018"]
+            rx, ry = rand["x"], rand["y"]
+        else:                                   # 4,000 random circles: a random square of the pool, a random point in it
+            import zlib
+            rng = np.random.default_rng(29 if mode == "arena" else zlib.crc32(outline.encode()))
+            fr, fc = np.nonzero(self.fm)
+            pick = rng.integers(0, len(fr), 4000)
+            rx = (X0 + (fc[pick] + rng.random(4000)) * RESM).tolist(); ry = (Y0 - (fr[pick] + rng.random(4000)) * RESM).tolist()
+        circ = [self.circle(x, y) for x, y in zip(rx, ry)]
+        keep = [i for i, c in enumerate(circ) if c]
+        self.rx, self.ry = [rx[i] for i in keep], [ry[i] for i in keep]
+        rc = [circ[i] for i in keep]
+        self.rc = self._pad(rc)
+        self.r_band = np.array([self._band(x, y, c) for x, y, c in zip(self.rx, self.ry, rc)])
+        self.r_elev = np.array([self._band(x, y, c, "elev") for x, y, c in zip(self.rx, self.ry, rc)])
+        self.r_area = np.array([nearest_area(x, y) for x, y in zip(self.rx, self.ry)])
         # Round 4: how far each square is from a road or a track / footpath (experiments/sim-2026/access.py, OSM)
-        q = np.load(LAB / "experiments/sim-2026/results/squares.npz"); a = np.load(LAB / "experiments/sim-2026/results/access_lines.npz")
-        g = np.full((560, 901), -1); g[q["rows"], q["cols"]] = np.arange(len(q["rows"]))
-        d = np.minimum(a["d_road"], a["d_path"])[g[CUBE.z["rows"], CUBE.z["cols"]]]
+        if "d_access" in z: d = z["d_access"]
+        else:
+            q = np.load(LAB / "experiments/sim-2026/results/squares.npz"); a = np.load(LAB / "experiments/sim-2026/results/access_lines.npz")
+            g = np.full((560, 901), -1); g[q["rows"], q["cols"]] = np.arange(len(q["rows"]))
+            d = np.minimum(a["d_road"], a["d_path"])[g[CUBE.z["rows"], CUBE.z["cols"]]]
         CUBE.z["access"] = np.digitize(d, [100, 250, 500, 1000]).astype("int8")     # 0: <100 m ... 4: >1 km
-        self.r_access = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i], "access") for i in keep])
+        self.r_access = np.array([self._band(x, y, c, "access") for x, y, c in zip(self.rx, self.ry, rc)])
         self.sets = {}
         spots = sorted([r for r in all_finds() if r["tier"] in ("exact", "candidate") and r["grows"] != "saprotroph"],
                        key=lambda r: (r["tier"] != "exact", r["date"], r["id"]))
@@ -379,6 +408,9 @@ class Test:
                 if k in seen: continue
                 seen.add(k)
                 c = self.circle(r["x"], r["y"])
+                if c and mode.startswith("same"):                       # inside BOTH outlines
+                    tt = [(a, b) for a, b in touched(r["x"], r["y"]) if 0 <= a < 559 and 0 <= b < 900]
+                    if not (any(self.om[a, b] for a, b in tt) and any(self.oldm[a, b] for a, b in tt)): c = []
                 if c: sel.append(dict(r, circ=c))
             self.sets[name] = self._prep(sel)
 
@@ -412,9 +444,7 @@ class Test:
     def trees50(self):
         """tree values at the 50 m cells of the random circles and of every find set (read once)"""
         import rasterio
-        rand = json.loads((LAB / "experiments/typical-forest/results/random_circles.json").read_text())["2018"]
-        keep = [i for i, c in enumerate(rand["circ"]) if c]
-        out = {"rand": self.cells50([rand["x"][i] for i in keep], [rand["y"][i] for i in keep])}
+        out = {"rand": self.cells50(self.rx, self.ry)}
         for k, Fs in self.sets.items(): out[k] = self.cells50(Fs["x"], Fs["y"])
         with rasterio.open(LAB / "experiments/tree-mix/results/treemix_50m.tif") as src:
             band = {d: i + 1 for i, d in enumerate(src.descriptions)}
@@ -457,13 +487,16 @@ class Test:
     def wins(self, M, Fs, g, s50=None):
         """per find: win vs all random circles; vs random circles at the same altitude band; at the same height
         (+-150 m); in the same area (nearest landmark). The last two came in Round 2 (lesson 5 of Round 1)."""
+        Z = self.zero
         if s50 is None:
+            if Z is not None: M = M * Z[None]                  # outside the outline: 0 (not on the map)
             RB = M[:, self.rc].max(axis=2)                     # groups x random circles
             fv = M[Fs[g][:, None], Fs["circ"]].max(axis=1)     # each find in its own group
         else:                                                  # 50 m: weather of the parent square + trees of the cell
             (rP, rS), (fP, fS) = s50
-            RB = (M[:, rP] + rS[None]).max(axis=2)
-            fv = (M[Fs[g][:, None], fP] + fS).max(axis=1)
+            zr, zf = (1, 1) if Z is None else (Z[rP][None], Z[fP])
+            RB = ((M[:, rP] + rS[None]) * zr).max(axis=2)
+            fv = ((M[Fs[g][:, None], fP] + fS) * zf).max(axis=1)
         out = {k: np.empty(Fs["n"]) for k in ("all", "band", "height", "area", "access")}
         for i in range(Fs["n"]):
             pool = RB[Fs[g][i]]
@@ -552,3 +585,14 @@ def setup():
         AREAS = {k: tuple(v) for k, v in AREAS.items()}
         TEST = Test()
     return CUBE, TEST
+
+
+_TESTS = {}
+
+
+def use(outline, mode="own"):
+    """forest outline test: switch THE TEST to an outline and a scoring mode (cached)"""
+    global TEST
+    if (outline, mode) not in _TESTS: _TESTS[(outline, mode)] = Test(outline, mode)
+    TEST = _TESTS[(outline, mode)]
+    return TEST

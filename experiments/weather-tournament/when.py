@@ -63,6 +63,10 @@ def wlabel(w):
 
 
 # ------------------------------------------------------------------ data (built once, cached in results/data.npz)
+DATA_PATH = RES / "data.npz"      # the forest outline test sets its own (with 4,000 extra random squares on the shared ground)
+EXTRA_RC = None                   # forest outline test: extra random squares [(row, col), ...] -> saved as arena_rc
+
+
 def build():
     days = [D0 + timedelta(days=i) for i in range((D1 - D0).days + 1)]
     files = sim.WX_FILES
@@ -92,7 +96,7 @@ def build():
     hab = sim.load_hab(sim.FOREST_LAB)
     rand = json.loads((LAB / "experiments/typical-forest/results/random_circles.json").read_text())["2018"]
     rr = [(int((Y0 - y) // RESM), int((x - X0) // RESM)) for x, y in zip(rand["x"], rand["y"])]
-    sq = sorted({(r["row"], r["col"]) for r in recs} | set(rr))
+    sq = sorted({(r["row"], r["col"]) for r in recs} | set(rr) | set(map(tuple, EXTRA_RC or [])))
     rows, cols = np.array([a for a, _ in sq]), np.array([b for _, b in sq])
     elev0 = F.to_sea_level  # noqa
     tm0 = F.to_sea_level(arr["tmean"], ref["elev_om"][:, None], LAPSE)
@@ -110,7 +114,7 @@ def build():
         if have[t - 20: t + 1].all(): pulse[:, t], _ = F.rain_pulse(pp, t, 3, 7, 20)
     PULSE = I(pulse); PULSE[:, ~np.isfinite(pulse[0])] = np.nan
     trees = WH.tree_layers(rows, cols)
-    np.savez_compressed(RES / "data.npz", rows=rows, cols=cols, rand_rc=np.array(rr), dates=np.array([d.isoformat() for d in days]),
+    np.savez_compressed(DATA_PATH, **({"arena_rc": np.array(EXTRA_RC)} if EXTRA_RC else {}), rows=rows, cols=cols, rand_rc=np.array(rr), dates=np.array([d.isoformat() for d in days]),
                         have=have, P=P, SP=SP, TM=TM, TN=TN, PULSE=PULSE, elev=elev.astype("float32"),
                         band=hab["altitude_band"][rows, cols].astype("int8"), shade=np.nan_to_num(hab["shade_score"][rows, cols]).astype("float32"),
                         forest=sim.forest_mask(hab)[rows, cols], **{f"tr_{k}": v.astype("float32") for k, v in trees.items()})
@@ -119,7 +123,7 @@ def build():
 
 class Data:
     def __init__(self):
-        z = np.load(RES / "data.npz"); self.z = {k: z[k] for k in z.files}
+        z = np.load(DATA_PATH); self.z = {k: z[k] for k in z.files}
         self.days = [date.fromisoformat(d) for d in self.z["dates"]]
         self.n, self.D = self.z["P"].shape
         self.month = np.array([d.month for d in self.days])
@@ -144,20 +148,21 @@ DATA = None
 def setup():
     global DATA, FINDS, EFFORT
     if DATA is None:
-        if not (RES / "data.npz").exists(): build()
+        if not DATA_PATH.exists(): build()
         DATA = Data(); FINDS = load_finds(); EFFORT = load_effort()
     return DATA
 
 
 # ------------------------------------------------------------------ finds and effort
-def load_finds():
+def load_finds(keep=None):
+    """keep(record) -> bool: forest outline test, only finds inside an outline (default: every find, as before)"""
     D = DATA
     recs = sorted([r for r in sim.finds() if r["tier"] in ("exact", "candidate")], key=lambda r: (r["tier"] != "exact", r["date"], r["id"]))
     seen, out = set(), []
     for r in recs:
         d = date.fromisoformat(r["date"])
         k = (r["date"], r["row"], r["col"])
-        if k in seen or window_of(d) not in D.widx: continue
+        if k in seen or window_of(d) not in D.widx or (keep is not None and not keep(r)): continue
         seen.add(k); out.append(dict(sq=D.sq[(r["row"], r["col"])], w=D.widx[window_of(d)], year=r["year"], day=r["date"],
                                      tier=r["tier"], grows=r["grows"], forest=bool(D.z["forest"][D.sq[(r["row"], r["col"])]])))
     cnt = np.bincount([f["w"] for f in out], minlength=len(D.windows))
@@ -181,6 +186,32 @@ def load_effort():
         w = window_of(date.fromisoformat(d))
         if w in DATA.widx: eff[DATA.widx[w]] += 1
     return eff
+
+
+SIDE_RAND = None      # forest outline test: the side check's random squares (default DATA.rand, the 2018 forest)
+
+
+def use(outline, grid_mask=None):
+    """forest outline test: score only find spots whose 25 m circle touches the outline (grid_mask, 560 x 901), and
+    take the side check's random squares from it. outline "all" = every find, as before."""
+    global FINDS, SIDE_RAND
+    setup()
+    calendar.cache_clear(); calendar_loyo.cache_clear()          # the calendars are learned from the finds in use
+    if outline == "all": FINDS, SIDE_RAND = load_finds(), None; return FINDS
+    def keep(r):
+        c0, r0 = int((r["x"] - X0) // RESM), int((Y0 - r["y"]) // RESM)
+        for rr in (r0 - 1, r0, r0 + 1):
+            for cc in (c0 - 1, c0, c0 + 1):
+                cx0, cx1, cy1, cy0 = X0 + cc * RESM, X0 + (cc + 1) * RESM, Y0 - rr * RESM, Y0 - (rr + 1) * RESM
+                dx = max(cx0 - r["x"], 0, r["x"] - cx1); dy = max(cy0 - r["y"], 0, r["y"] - cy1)
+                if dx * dx + dy * dy <= 625 and grid_mask[rr, cc]: return True
+        return False
+    FINDS = load_finds(keep)
+    if outline == "old": SIDE_RAND = None
+    else:
+        a = DATA.z["arena_rc"]
+        SIDE_RAND = np.array([DATA.sq[(int(r), int(c))] for r, c in a if grid_mask[r, c]])
+    return FINDS
 
 
 # ------------------------------------------------------------------ readiness layers (squares x days, 0..1)
@@ -389,7 +420,7 @@ def evaluate(spec, ref=None):
         if ref is not None: out[k]["vs_ref"] = stat(w - ref[k], busy); out[k]["vs_ref_2026"] = stat(w - ref[k], busy & (Fs["year"] == 2026))
     out["n_busy"] = int(busy.sum()); out["n_all"] = n; out["n_busy_2026"] = int((busy & (Fs["year"] == 2026)).sum())
     # side check: island forest readiness per window, ranked among all windows
-    isl = np.nanmean(R[DATA.rand], axis=0)
+    isl = np.nanmean(R[DATA.rand if SIDE_RAND is None else SIDE_RAND], axis=0)
     rk = np.array([wpct(x, isl, ones) for x in isl])
     cnt = Fs["count_per_window"]
     empty = (cnt == 0) & (EFFORT >= 10)

@@ -1,0 +1,11 @@
+outline,name,squares,squares_also_old,where_finds_exact,where_finds_ec,ec_gained_vs_old,ec_lost_vs_old,village_finds_inside,when_spots,when_spots_gained,when_spots_lost,mixed_own,mixed_head_to_head,mixed_h2h_train,mixed_h2h_2026,tuned_head_to_head,pick_score_train,mixed_h2h_vs_old_paired,vs_old_train,vs_old_2026
+old,OLD (2018 forest map),41173,41173,65,104,0,0,185,163,0,0,70,59,62,51,54,,,,
+ours10,"OURS, tree cover 10%+",47797,34829,79,135,37,6,189,229,72,6,66,67,63,76,60,61,+8 (+0..+15),+1 (-6..+9),+25 (+9..+42)
+ours15,"OURS, tree cover 15%+",38178,31174,70,121,29,12,187,203,54,14,68,66,64,72,60,62,+7 (-0..+14),+2 (-5..+9),+21 (+4..+37)
+ours20,"OURS, tree cover 20%+",31738,27777,61,109,23,18,180,183,43,23,68,65,62,73,60,61,+6 (-1..+14),+0 (-8..+8),+22 (+6..+38)
+ours25,"OURS, tree cover 25%+",27050,24694,58,100,18,22,175,164,33,32,67,64,63,68,60,62,+5 (-2..+12),+1 (-7..+9),+16 (+4..+29)
+ours10w,"OURS, tree cover 10%+, no orchards",40383,34425,66,112,16,8,183,184,30,9,67,61,61,62,55,59,,,
+ours15w,"OURS, tree cover 15%+, no orchards",33616,30842,60,101,11,14,177,168,22,17,69,60,61,57,55,59,+1 (-4..+7),-1 (-6..+5),+6 (-5..+19)
+ours20w,"OURS, tree cover 20%+, no orchards",28879,27511,55,94,9,19,175,155,17,25,68,61,62,60,56,60,,,
+ours25w,"OURS, tree cover 25%+, no orchards",25228,24498,52,89,8,23,166,144,14,33,67,61,62,60,57,60,,,
+old+ours15,OLD or OURS 15% (Round 6),48177,,,,,,,,,,,67,,,,,+8 (+2..+14),+3 (-3..+9),+21 (+6..+37)

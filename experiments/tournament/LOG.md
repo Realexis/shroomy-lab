@@ -274,3 +274,8 @@ weather). Every check so far + one new: the **185 village-level finds** (museum 
 **Lessons:** the village-level finds confirm the forest-type maps (+13 to +14 over tuned on finds never seen). 🥇 and
 🥈 are a tie. New weak spot by two-week windows: mid-January to February (46–55%, 6–9 finds per window). New rounds
 now teach only small things, so the tournament stops here. Report: `reports/TOURNAMENT-REPORT.md`.
+
+## Re-run with OUR tree map as the forest outline (29 Nov 2026)
+All rounds re-run on the OLD 2018 outline and on OUR tree map (15% tree cover). The recipe does not change; OURS wins the
+head-to-head by about +7 for every recipe (mostly 2026 and the west). Log: `experiments/forest-outline/LOG.md`, report:
+`reports/FOREST-OUTLINE-REPORT.md`. This file and its versions.csv are unchanged (the old 2018-outline runs).

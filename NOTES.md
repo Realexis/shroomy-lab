@@ -230,3 +230,10 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - **Final:** `100 × WHERE × (0.5 + 0.5 × WHEN)` (WHEN = season + first-rain window): WHEN 80%, WHERE 68%, village-level 72% (tuned 75 / 59 / 57). 2026 timing only +1 over tuned.
 - Viewer: `season.html` (week by week, 1 Sep 2025 – 28 Nov 2026). Pictures in `experiments/weather-tournament/visuals/`.
 - Live change prepared, NOT applied: `reports/LIVE-CHANGE-PROPOSAL.md`. **Decision: Real's.**
+
+## 2026-11-29 — Forest outline: OLD 2018 map vs OUR tree map → `reports/FOREST-OUTLINE-REPORT.md`
+- Real's brief: every tournament used the 2018 forest map to decide what is "forest". Re-run all of it with OUR 2025 tree map deciding that, side by side. Lab only.
+- `experiments/forest-outline/`: one setting (`outline.py`: `SHROOMY_FOREST`, `SHROOMY_TREEMAP`), `run_all.sh` re-runs everything (~5 min). Three scores: own outline, same finds, **head-to-head** (shared ground, same finds + random spots, 0 outside the outline).
+- **OURS 15% tree cover (any trees) wins the head-to-head by about +7 for every recipe** (🥈 66% vs 59%, forest × weather 65% vs 58%). 2026 +21 (real), 2025-and-earlier +2 (luck). Gain mostly Akamas and west; Limassol hills −11.
+- **The recipe does not change** (WHERE top 3, WHEN first-rain winner, forest × weather 0.5). "No orchards" loses the gain; OLD + OURS together = a tie.
+- Recommendation: switch staging to OURS 15% after a look at the new squares; re-run with the multi-year tree map. **Decision: Real's.**
