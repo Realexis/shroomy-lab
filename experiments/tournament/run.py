@@ -14,8 +14,8 @@ from versions import ROUNDS
 CSV = H.HERE / "versions.csv"
 COLS = ["id", "round", "name", "question", "settings", "tuned_on",
         "exact_month", "exact_month_range", "exact_window", "ec_month", "ec_month_range", "ec_window",
-        "top10_exact_month", "top10_ec_month", "same_alt_exact_month", "same_alt_ec_month",
-        "vs_tuned_exact_month", "vs_tuned_ec_month", "vs_tuned_ec_window", "vs_tuned_same_alt_ec",
+        "top10_exact_month", "top10_ec_month", "same_alt_exact_month", "same_alt_ec_month", "same_height_ec_month", "same_area_ec_month",
+        "vs_tuned_exact_month", "vs_tuned_ec_month", "vs_tuned_ec_window", "vs_tuned_same_alt_ec", "vs_tuned_same_height_ec", "vs_tuned_same_area_ec",
         "held_out_2026_exact", "held_out_2026_ec", "vs_tuned_2026_ec", "folds_year_beat_tuned", "folds_area_beat_tuned",
         "best_month", "worst_month", "confidence"]
 
@@ -50,6 +50,8 @@ def row(vid, rnd, name, q, spec, tuned_on, r):
                 same_alt_exact_month=pct(em["same_alt"][0]), same_alt_ec_month=pct(cm["same_alt"][0]),
                 vs_tuned_exact_month=pts(em["vs_ref"]), vs_tuned_ec_month=pts(cm["vs_ref"]), vs_tuned_ec_window=pts(cw["vs_ref"]),
                 vs_tuned_same_alt_ec=pts(cm["vs_ref_same_alt"]),
+                same_height_ec_month=pct(cm["same_height"][0]), same_area_ec_month=pct(cm["same_area"][0]),
+                vs_tuned_same_height_ec=pts(cm["vs_ref_same_height"]), vs_tuned_same_area_ec=pts(cm["vs_ref_same_area"]),
                 held_out_2026_exact=pct(em["test2026"][0]), held_out_2026_ec=pct(cm["test2026"][0]), vs_tuned_2026_ec=pts(cm["vs_ref_2026"]),
                 folds_year_beat_tuned=f"{cm['folds_year'][0]}/{cm['folds_year'][1]}",
                 folds_area_beat_tuned=f"{cm['folds_area'][0]}/{cm['folds_area'][1]}",
@@ -78,7 +80,7 @@ def run_round(rnd, extra=None):
         out[vid] = dict(name=name, question=q, settings=H.short(spec), tuned_on=tuned_on, results=r)
         rows.append(row(vid, rnd, name, q, spec, tuned_on, r))
         print(f"  {vid:24s} exact {rows[-1]['exact_month']:>3s}%  e+c {rows[-1]['ec_month']:>3s}% / win {rows[-1]['ec_window']:>3s}%  "
-              f"vs tuned {rows[-1]['vs_tuned_ec_month']:16s} same-alt {rows[-1]['vs_tuned_same_alt_ec']:16s} 2026 {rows[-1]['held_out_2026_ec']:>3s}%  "
+              f"vs tuned {rows[-1]['vs_tuned_ec_month']:16s} height {rows[-1]['same_height_ec_month']}% {rows[-1]['vs_tuned_same_height_ec']:16s} area {rows[-1]['same_area_ec_month']}% {rows[-1]['vs_tuned_same_area_ec']:16s} 2026 {rows[-1]['held_out_2026_ec']:>3s}%  "
               f"folds y {rows[-1]['folds_year_beat_tuned']} a {rows[-1]['folds_area_beat_tuned']}  {rows[-1]['confidence']}", flush=True)
     (H.RES / f"round{rnd}.json").write_text(json.dumps(out, indent=1, default=float))
     save_csv(rows, rnd)

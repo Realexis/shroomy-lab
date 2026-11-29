@@ -75,4 +75,66 @@ Per month and per area (exact + candidate, win rate):
 **Probably luck / not sure:** the solo versions have wide ranges (±7 points). The 2026 held-out set is tiny (20 finds,
 exact 9), so it can't separate versions yet. Soil's "−1" is steady but tiny.
 
-**Next (Round 2) — because of these lessons:** see the plan in the report to Real; run only after Real says go.
+**Next (Round 2), because of these lessons:** two new checks (same area; same height ±150 m, finer than 3 bands);
+lean map without the useless layers; temperature + tree cover combos; is it the COLD band; a fair band pick; a warmer
+Dec–Jan band; mixed forest; the rain rule. Real said go (29 Nov).
+
+**Round 1 seen again with the new checks:** at the same height (±150 m), tuned drops to **55%** and temperature alone
+to 55%, but **tree cover alone stays at 60%**. Same area changes little (tuned 59%). So tuned's lead is mostly height.
+
+---
+
+## Round 2 (29 Nov 2026): put the good layers together
+**Plan** (from Round 1's lessons): 12 versions, each with one question (see `versions.py`). New checks for every
+version: **same height** (only random circles within ±150 m of the find) and **same area** (only random circles in the
+find's area). One fair pick: `tune.py` chose the temperature band on 2025-and-earlier finds only.
+
+**Results** (exact + candidate, by month unless said; vs tuned = paired difference with range)
+
+| version | exact | e + c | 2-week | vs tuned | same height | same area | 2026 held out | folds year / area | label |
+|---|---|---|---|---|---|---|---|---|---|
+| **Temperature + trees + mixed forest** | **65%** | **67%** | **67%** | **+8 (+2..+14)** | **65% (+10)** | **67%** | **72%** | 4/5 · 3/5 | **clearly better** |
+| Temperature only, fair band + own Dec–Jan band | 69% | 65% | 63% | +5 (−3..+14) | 59% | 63% | 61% | 3/5 · 3/5 | maybe (luck?) |
+| Temperature + trees + soil + shade | 62% | 64% | 64% | +5 (+0..+10) | 61% | 64% | 67% | 4/5 · 3/5 | clearly better (just) |
+| Temperature + trees + soil | 62% | 64% | 64% | +5 (−0..+11) | 62% | 64% | 67% | 4/5 · 3/5 | maybe (luck?) |
+| Temperature + tree cover | 61% | 64% | 63% | +5 (−1..+11) | 61% | 64% | 67% | 4/5 · 3/5 | maybe (luck?) |
+| Temperature only, band picked fairly (0–8 °C) | 68% | 64% | 61% | +4 (−4..+13) | 59% | 61% | **60%** | 3/5 · 3/5 | maybe (luck?) |
+| Lean: temperature + soil + shade | 62% | 62% | 63% | +3 (−1..+7) | 57% | 61% | 67% | 3/5 · 3/5 | no real difference |
+| Tuned + tree cover | 59% | 62% | 63% | +3 (−1..+7) | 60% | 63% | 67% | 4/5 · 3/5 | no real difference |
+| Tuned × tree cover | 59% | 62% | 63% | +3 (−2..+8) | 60% | 62% | 67% | 3/5 · 3/5 | maybe (luck?) |
+| **Tuned (reference)** | 58% | 59% | 61% | – | 55% | 59% | 66% | – | – |
+| Tuned + rain rule | 58% | 59% | 61% | −0 | 55% | 59% | 66% | 2/5 · 3/5 | no real difference |
+| Temperature only, warmer band in Dec–Jan | 55% | 58% | 58% | −1 | 54% | 58% | 63% | 2/5 · 2/5 | no real difference |
+| Temperature only, live band (8–18 °C) | 40% | 46% | 47% | **−14** | 48% | 45% | 60% | 0/5 · 3/5 | clearly worse |
+
+Fair band pick (`tune.py`, train = 2025 and earlier): best 0–8 °C (train 62.8%; tuned's 4–10 °C band: 60.0%), again
+at the **coldest edge** of the grid. A separate Dec–Jan band picked **0–6 °C: colder, not warmer**.
+
+Per month and area (exact + candidate):
+
+| version | Dec | Jan | Feb | Mar | Apr | Oct | Nov | High Troodos | Paphos forest | Akamas | Limassol hills | East | top 10% |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tuned | 52 | 45 | 64 | 70 | 62 | 79 | 72 | 69 | 78 | 45 | 36 | 37 | 18% |
+| temperature + trees + mixed | **60** | **59** | 67 | 59 | 78 | 81 | 78 | 81 | 80 | 34 | 36 | 51 | **31%** |
+| temperature, fair cold band | 65 | 61 | 52 | 54 | 68 | 56 | 77 | 76 | 68 | 26 | 46 | 53 | 24% |
+
+**Lessons**
+1. **Trees add on top of temperature.** Temperature + tree cover = 64% (+5). Add a **mixed-forest bonus** (share of
+   non-pine trees) and it reaches **67% (+8, range +2..+14)**: the first version that is clearly better than tuned.
+   It holds at the **same height (+10)** and in the **same area (+9)**, so it is not just "go higher".
+   About **1 find in 3** lands in its top 10% (chance: 1 in 10; tuned: about 1 in 5).
+2. **December and January finally move:** 60% / 59% (tuned 52% / 45%). The winter fix was **forest structure**
+   (denser, mixed trees), **not** a warmer temperature band (warmer Dec–Jan band: no gain).
+3. **The cold band is essential** (live's 8–18 °C band alone: 46%). But "colder is better" is **suspicious**: the fair
+   pick goes colder again, to the edge of the grid, yet on the **held-out 2026 finds the colder band is worse** than
+   tuned (60% vs 66%). Most likely it follows where people walk (high Troodos). Don't push it colder.
+4. **Simpler is fine.** Dropping season × altitude and both rain layers costs nothing (+3). The rain rule adds nothing
+   to WHERE (it is nearly the same across the forest on a given day).
+5. **Still failing: Akamas (≈34%) and the Limassol hills (≈36%)**, the low, dry, coastal areas. Area folds stay at 3/5
+   for everyone. Nothing tested so far knows what makes a good spot there.
+
+**Probably luck / not sure:** the mixed-forest idea came from a report that looked at all finds (2026 too), so its
+2026 score (72%) is not fully clean. Its ramp (0–40% non-pine) is my first guess, not tuned. Ranges are still wide.
+
+**Next (Round 3), because of these lessons:** test whether the winner is real and find its simplest shape (see the
+plan sent to Real; run only after Real says go).

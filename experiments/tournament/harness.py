@@ -291,6 +291,8 @@ class Test:
         keep = [i for i, c in enumerate(rand["circ"]) if c]
         self.rc = self._pad([rand["circ"][i] for i in keep])
         self.r_band = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i]) for i in keep])
+        self.r_elev = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i], "elev") for i in keep])
+        self.r_area = np.array([nearest_area(rand["x"][i], rand["y"][i]) for i in keep])
         self.sets = {}
         spots = sorted([r for r in all_finds() if r["tier"] in ("exact", "candidate") and r["grows"] != "saprotroph"],
                        key=lambda r: (r["tier"] != "exact", r["date"], r["id"]))
@@ -308,9 +310,11 @@ class Test:
     def circle(self, x, y):
         return [int(self.grid[r, c]) for r, c in touched(x, y) if 0 <= r < 559 and 0 <= c < 900 and self.fm[r, c]]
 
-    def _band(self, x, y, circ):
+    def _band(self, x, y, circ, what="band"):
+        """altitude band (or height in m) of the circle's own square (centre square, else the first touched)"""
         g = self.grid[int((Y0 - y) // RESM), int((x - X0) // RESM)]
-        return int(CUBE.z["band"][g if g in circ else circ[0]])
+        v = CUBE.z[what][g if g in circ else circ[0]]
+        return int(v) if what == "band" else float(v)
 
     @staticmethod
     def _pad(circs):
@@ -320,14 +324,14 @@ class Test:
         n = len(sel)
         F_ = dict(n=n, circ=self._pad([r["circ"] for r in sel]),
                   band=np.array([self._band(r["x"], r["y"], r["circ"]) for r in sel]),
+                  elev=np.array([self._band(r["x"], r["y"], r["circ"], "elev") for r in sel]),
                   month=np.array([MONTHS.index(r["month"]) for r in sel]),
                   window=np.array([window_of(r["month"], int(r["date"][8:10])) for r in sel]),
                   year=np.array([r["year"] for r in sel]), day=np.array([r["date"] for r in sel]),
                   tier=np.array([r["tier"] for r in sel]), grows=np.array([r["grows"] for r in sel]),
                   x=np.array([r["x"] for r in sel]), y=np.array([r["y"] for r in sel]),
                   ids=[r["id"] for r in sel])
-        F_["area"] = np.array([min(AREAS, key=lambda a: (AREAS[a][0] - x) ** 2 + (AREAS[a][1] - y) ** 2)
-                               for x, y in zip(F_["x"], F_["y"])])
+        F_["area"] = np.array([nearest_area(x, y) for x, y in zip(F_["x"], F_["y"])])
         for g, k in (("month", 12), ("window", 26)):
             cnt = np.bincount(F_[g], minlength=k)
             F_[f"ok_{g}"] = cnt[F_[g]] >= MIN_FINDS              # month / window has 5+ finds in this tier
@@ -342,16 +346,18 @@ class Test:
 
     # ------------------------------------------------------------ one version, one tier, one grouping
     def wins(self, M, Fs, g):
-        """per find: win vs random circles, and win vs random circles at the same altitude band"""
+        """per find: win vs all random circles; vs random circles at the same altitude band; at the same height
+        (+-150 m); in the same area (nearest landmark). The last two came in Round 2 (lesson 5 of Round 1)."""
         RB = M[:, self.rc].max(axis=2)                     # groups x random circles
         fv = M[Fs[g][:, None], Fs["circ"]].max(axis=1)     # each find in its own group
-        w = np.empty(Fs["n"]); wa = np.empty(Fs["n"])
+        out = {k: np.empty(Fs["n"]) for k in ("all", "band", "height", "area")}
         for i in range(Fs["n"]):
             pool = RB[Fs[g][i]]
-            w[i] = ((pool < fv[i]).sum() + 0.5 * (pool == fv[i]).sum()) / len(pool)
-            pa = pool[self.r_band == Fs["band"][i]]
-            wa[i] = ((pa < fv[i]).sum() + 0.5 * (pa == fv[i]).sum()) / max(len(pa), 1)
-        return w, wa
+            for k, sel in (("all", slice(None)), ("band", self.r_band == Fs["band"][i]),
+                           ("height", np.abs(self.r_elev - Fs["elev"][i]) <= 150), ("area", self.r_area == Fs["area"][i])):
+                p = pool[sel]
+                out[k][i] = ((p < fv[i]).sum() + 0.5 * (p == fv[i]).sum()) / max(len(p), 1)
+        return out
 
 
 def stat(v, Fs, mask):
@@ -371,12 +377,14 @@ def evaluate(spec, ref_wins=None):
     for tier, Fs in TEST.sets.items():
         for g in ("month", "window"):
             M = mp[g]
-            w, wa = TEST.wins(M, Fs, g)
+            ww = TEST.wins(M, Fs, g)
+            w, wa = ww["all"], ww["band"]
             ok = Fs[f"ok_{g}"]
             key = f"{tier}|{g}"
-            private[key] = (w, wa)
+            private[key] = ww
             r = dict(n=int(ok.sum()), days=int(len(set(Fs["day"][ok]))), win=stat(w, Fs, ok),
-                     top10=stat(w >= 0.9, Fs, ok), top25=stat(w >= 0.75, Fs, ok), same_alt=stat(wa, Fs, ok))
+                     top10=stat(w >= 0.9, Fs, ok), top25=stat(w >= 0.75, Fs, ok), same_alt=stat(wa, Fs, ok),
+                     same_height=stat(ww["height"], Fs, ok), same_area=stat(ww["area"], Fs, ok))
             r["train"] = stat(w, Fs, ok & (Fs["year"] <= 2025))[0]
             r["test2026"] = stat(w, Fs, ok & (Fs["year"] == 2026))
             r["n2026"] = int((ok & (Fs["year"] == 2026)).sum())
@@ -386,9 +394,11 @@ def evaluate(spec, ref_wins=None):
             r["years"] = {y: float(w[ok & yr].mean()) for y, yr in year_folds(Fs).items() if (ok & yr).any()}
             r["areas"] = {a: float(w[ok & (Fs["area"] == a)].mean()) for a in AREAS if (ok & (Fs["area"] == a)).any()}
             if ref_wins is not None:
-                rw, rwa = ref_wins[key]
+                rw, rwa = ref_wins[key]["all"], ref_wins[key]["band"]
                 r["vs_ref"] = stat(w - rw, Fs, ok)
                 r["vs_ref_same_alt"] = stat(wa - rwa, Fs, ok)
+                r["vs_ref_same_height"] = stat(ww["height"] - ref_wins[key]["height"], Fs, ok)
+                r["vs_ref_same_area"] = stat(ww["area"] - ref_wins[key]["area"], Fs, ok)
                 r["vs_ref_2026"] = stat(w - rw, Fs, ok & (Fs["year"] == 2026))
                 yrs = year_folds(Fs)
                 r["folds_year"] = [int(sum(w[ok & m].mean() > rw[ok & m].mean() for m in yrs.values() if (ok & m).any())),
@@ -403,6 +413,10 @@ def evaluate(spec, ref_wins=None):
 def year_folds(Fs):
     return {"2012-22": Fs["year"] <= 2022, "2023": Fs["year"] == 2023, "2024": Fs["year"] == 2024,
             "2025": Fs["year"] == 2025, "2026": Fs["year"] == 2026}
+
+
+def nearest_area(x, y):
+    return min(AREAS, key=lambda a: (AREAS[a][0] - x) ** 2 + (AREAS[a][1] - y) ** 2)
 
 
 CUBE = TEST = None
