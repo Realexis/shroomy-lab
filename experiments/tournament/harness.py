@@ -53,7 +53,8 @@ DEFAULT = dict(
     tree_cover=[0.10, 0.60],      # extra layer (only used if it has a weight): 250 m tree cover ramp
     mixed=[0.0, 0.4],             # extra layer: share of NON-pine trees in the canopy, ramp
     rain_rule=[14, 22, 75],
-    oak=[0.0, 0.3], other=[0.0, 0.3],    # Round 3: oak / other-broadleaf share of the canopy, ramp
+    oak=[0.0, 0.3], other=[0.0, 0.3],
+    not_calabrian=[0.0, 0.4], black_pine=[0.0, 0.5], golden_oak=[0.0, 0.3],   # Round 4    # Round 3: oak / other-broadleaf share of the canopy, ramp
     res50=False,                  # Round 3: tree layers from the 50 m tree map (weather stays 250 m)       # extra layer: days since the season's first soaking rain: 0 before 14, full 22-75
     season_table=None,            # optional other season x altitude table
     mult={},                      # layers that MULTIPLY the score: {layer: floor}; score x (floor + (1-floor) x f)
@@ -228,6 +229,12 @@ def L_static(name, z=None, f=None):
     elif name in ("oak", "other"):           # Round 3: share of the canopy that is oak / other broadleaf
         tc = zz["tm_pine"] + zz["tm_oak"] + zz["tm_other"]
         v = F.ramp(np.where(tc > 0, zz[f"tm_{name}"] / np.maximum(tc, 1e-9), 0), z, f)
+    elif name in ("not_calabrian", "black_pine", "golden_oak"):   # Round 4: which pine / which oak
+        tc = zz["tm_pine"] + zz["tm_oak"] + zz["tm_other"]
+        sh = lambda b: np.where(tc > 0, zz[b] / np.maximum(tc, 1e-9), 0)
+        x = {"not_calabrian": lambda: 1 - sh("tm_pine_calabrian"), "black_pine": lambda: sh("tm_pine_black"),
+             "golden_oak": lambda: sh("tm_oak_golden")}[name]()
+        v = F.ramp(np.where(tc > 0, x, 0), z, f)
     elif name in ("facing", "valley", "low_sun"): v = zz[name]
     elif name == "altitude": v = F.ramp(zz["elev"], z, f)
     elif name == "flat": v = np.zeros(CUBE.n)
@@ -243,7 +250,7 @@ def layer(name, s):
     if name == "soil_moisture": return L_soil(*s["soil"])
     if name == "season_altitude": return L_season(json.dumps(s["season_table"]) if s["season_table"] else "")
     if name == "rain_rule": return L_rain_rule(*s["rain_rule"])
-    if name in ("tree_cover", "mixed", "altitude", "oak", "other"): return L_static(name, *s[name] if name in s else (None, None))
+    if name in ("tree_cover", "mixed", "altitude", "oak", "other", "not_calabrian", "black_pine", "golden_oak"): return L_static(name, *s[name] if name in s else (None, None))
     return L_static(name)
 
 
@@ -323,6 +330,12 @@ class Test:
         self.r_band = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i]) for i in keep])
         self.r_elev = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i], "elev") for i in keep])
         self.r_area = np.array([nearest_area(rand["x"][i], rand["y"][i]) for i in keep])
+        # Round 4: how far each square is from a road or a track / footpath (experiments/sim-2026/access.py, OSM)
+        q = np.load(LAB / "experiments/sim-2026/results/squares.npz"); a = np.load(LAB / "experiments/sim-2026/results/access_lines.npz")
+        g = np.full((560, 901), -1); g[q["rows"], q["cols"]] = np.arange(len(q["rows"]))
+        d = np.minimum(a["d_road"], a["d_path"])[g[CUBE.z["rows"], CUBE.z["cols"]]]
+        CUBE.z["access"] = np.digitize(d, [100, 250, 500, 1000]).astype("int8")     # 0: <100 m ... 4: >1 km
+        self.r_access = np.array([self._band(rand["x"][i], rand["y"][i], rand["circ"][i], "access") for i in keep])
         self.sets = {}
         spots = sorted([r for r in all_finds() if r["tier"] in ("exact", "candidate") and r["grows"] != "saprotroph"],
                        key=lambda r: (r["tier"] != "exact", r["date"], r["id"]))
@@ -344,7 +357,7 @@ class Test:
         """altitude band (or height in m) of the circle's own square (centre square, else the first touched)"""
         g = self.grid[int((Y0 - y) // RESM), int((x - X0) // RESM)]
         v = CUBE.z[what][g if g in circ else circ[0]]
-        return int(v) if what == "band" else float(v)
+        return int(v) if what in ("band", "access") else float(v)
 
     def cells50(self, xs, ys):
         """50 m cells inside each 25 m circle whose 250 m square is 2018 forest: (parent index, row50, col50), 6 per circle"""
@@ -388,6 +401,7 @@ class Test:
         F_ = dict(n=n, circ=self._pad([r["circ"] for r in sel]),
                   band=np.array([self._band(r["x"], r["y"], r["circ"]) for r in sel]),
                   elev=np.array([self._band(r["x"], r["y"], r["circ"], "elev") for r in sel]),
+                  access=np.array([self._band(r["x"], r["y"], r["circ"], "access") for r in sel]),
                   month=np.array([MONTHS.index(r["month"]) for r in sel]),
                   window=np.array([window_of(r["month"], int(r["date"][8:10])) for r in sel]),
                   year=np.array([r["year"] for r in sel]), day=np.array([r["date"] for r in sel]),
@@ -418,11 +432,12 @@ class Test:
             (rP, rS), (fP, fS) = s50
             RB = (M[:, rP] + rS[None]).max(axis=2)
             fv = (M[Fs[g][:, None], fP] + fS).max(axis=1)
-        out = {k: np.empty(Fs["n"]) for k in ("all", "band", "height", "area")}
+        out = {k: np.empty(Fs["n"]) for k in ("all", "band", "height", "area", "access")}
         for i in range(Fs["n"]):
             pool = RB[Fs[g][i]]
             for k, sel in (("all", slice(None)), ("band", self.r_band == Fs["band"][i]),
-                           ("height", np.abs(self.r_elev - Fs["elev"][i]) <= 150), ("area", self.r_area == Fs["area"][i])):
+                           ("height", np.abs(self.r_elev - Fs["elev"][i]) <= 150), ("area", self.r_area == Fs["area"][i]),
+                           ("access", self.r_access == Fs["access"][i])):
                 p = pool[sel]
                 out[k][i] = ((p < fv[i]).sum() + 0.5 * (p == fv[i]).sum()) / max(len(p), 1)
         return out
@@ -457,7 +472,8 @@ def evaluate(spec, ref_wins=None):
             private[key] = ww
             r = dict(n=int(ok.sum()), days=int(len(set(Fs["day"][ok]))), win=stat(w, Fs, ok),
                      top10=stat(w >= 0.9, Fs, ok), top25=stat(w >= 0.75, Fs, ok), same_alt=stat(wa, Fs, ok),
-                     same_height=stat(ww["height"], Fs, ok), same_area=stat(ww["area"], Fs, ok))
+                     same_height=stat(ww["height"], Fs, ok), same_area=stat(ww["area"], Fs, ok),
+                     same_access=stat(ww["access"], Fs, ok))
             r["train"] = stat(w, Fs, ok & (Fs["year"] <= 2025))[0]
             r["test2026"] = stat(w, Fs, ok & (Fs["year"] == 2026))
             r["n2026"] = int((ok & (Fs["year"] == 2026)).sum())
@@ -472,6 +488,7 @@ def evaluate(spec, ref_wins=None):
                 r["vs_ref_same_alt"] = stat(wa - rwa, Fs, ok)
                 r["vs_ref_same_height"] = stat(ww["height"] - ref_wins[key]["height"], Fs, ok)
                 r["vs_ref_same_area"] = stat(ww["area"] - ref_wins[key]["area"], Fs, ok)
+                r["vs_ref_same_access"] = stat(ww["access"] - ref_wins[key]["access"], Fs, ok)
                 r["vs_ref_2026"] = stat(w - rw, Fs, ok & (Fs["year"] == 2026))
                 yrs = year_folds(Fs)
                 r["folds_year"] = [int(sum(w[ok & m].mean() > rw[ok & m].mean() for m in yrs.values() if (ok & m).any())),

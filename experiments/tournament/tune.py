@@ -46,5 +46,52 @@ def round3():
     (H.RES / "tune_r3.json").write_text(json.dumps(dict(weights=ws[:8], ramps=rs[:8]), indent=1))
 
 
+def private_score(spec, keep):
+    """mean win (exact + candidate, month and window averaged) over the finds where keep(Fs) is True"""
+    _, pv = H.evaluate(spec)
+    Fs = H.TEST.sets["exact + candidate"]
+    sc = []
+    for g in ("month", "window"):
+        m = Fs[f"ok_{g}"] & keep(Fs)
+        sc.append(pv[f"exact + candidate|{g}"]["all"][m].mean())
+    return float(sum(sc) / 2)
+
+
+def grid4(temp=True, small=False):
+    tw = (0, 0.1, 0.25) if not small else (0, 0.1, 0.25)
+    mw = (0.4, 0.6, 0.8, 1.2) if temp and not small else (0.15, 0.4, 0.8)
+    mr = ([0, 0.4], [0.1, 0.5], [0, 0.6], [0.2, 0.8]) if not small else ([0, 0.4], [0.1, 0.5])
+    tr = ([0.1, 0.6], [0.3, 1.0]) if not small else ([0.3, 1.0],)
+    out = []
+    for t, m, a, b in product(tw, mw, mr, tr):
+        if t == 0 and b != tr[0]: continue
+        w = dict(tree_cover=t, mixed=m, **({"temperature": 0.25} if temp else {}))
+        out.append({"weights": {k: v for k, v in w.items() if v}, "mixed": a, "tree_cover": b})
+    return out
+
+
+def round4():
+    H.setup()
+    train = lambda Fs: Fs["year"] <= 2025
+    res = {}
+    for name, temp in (("with temperature", True), ("no temperature", False)):
+        sc = sorted(((private_score(sp, train), json.dumps(sp)) for sp in grid4(temp)), reverse=True)
+        print(f"{name}: {len(sc)} tried; best 5 (train):", [(round(a * 100, 1), b) for a, b in sc[:5]])
+        res[name] = sc[:10]
+    # leave one area out: re-pick on 2025-and-earlier finds OUTSIDE the area, score the area's finds (all years)
+    loao = {}
+    for area in H.AREAS:
+        cand = grid4(True, small=True)
+        best = max(cand, key=lambda sp: private_score(sp, lambda Fs: (Fs["year"] <= 2025) & (Fs["area"] != area)))
+        inside = lambda Fs: Fs["area"] == area
+        loao[area] = dict(picked=best, area_win=private_score(best, inside), tuned_area_win=private_score({}, inside),
+                          r3_leader_area_win=private_score({"weights": dict(temperature=0.25, tree_cover=0.10, mixed=0.40)}, inside))
+        print(f"  without {area:28s} picked trees {best['weights'].get('tree_cover', 0)} mixed {best['weights']['mixed']} "
+              f"ramps {best['mixed']} {best['tree_cover']} -> {area}: {loao[area]['area_win'] * 100:.0f}% "
+              f"(tuned {loao[area]['tuned_area_win'] * 100:.0f}%, R3 leader {loao[area]['r3_leader_area_win'] * 100:.0f}%)")
+    res["leave one area out"] = loao
+    (H.RES / "tune_r4.json").write_text(json.dumps(res, indent=1))
+
+
 if __name__ == "__main__":
-    round3() if sys.argv[1:] == ["3"] else main()
+    {"3": round3, "4": round4}.get(sys.argv[1] if sys.argv[1:] else "", main)()

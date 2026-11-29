@@ -194,4 +194,64 @@ finds (2026 too). 2026: 78% vs 66% for tuned, but the range is −5..+30 (20 fin
 is actually a bit higher (80% vs 75%). **Mixed forest might also be where people walk** (shady stream paths): not tested yet.
 
 **Next (Round 4), because of these lessons:** widen the fair grid, try the simplest shapes, test the walker
-explanation, look at which pine (see the plan sent to Real; run only after Real says go). Then the final.
+explanation, look at which pine, re-pick leaving out each area. Real said go (29 Nov). Then the final.
+
+---
+
+## Round 4 (29 Nov 2026): last exploration: simplest shape, walkers, which pine
+**Plan:** 6 versions + 3 checks. New check for every version (all rounds re-run with it): **same access**: each find
+is ranked only against forest squares as far from a road / track / footpath (bands: <100 m, 100–250, 250–500,
+500 m–1 km, >1 km; OpenStreetMap from `sim-2026/access.py`). New layers: share of the canopy that is **not Calabrian
+pine**, **black pine**, **golden oak** (2025 tree map, 250 m). Fair picks over a wider grid (`tune.py 4`).
+
+**Walkers, first look:** finds hug paths: 87% of find spots are within 100 m of a road or path (forest: 55%). Non-pine
+share is only a little higher near paths (22% vs 17–19% further away).
+
+**Results** (exact + candidate by month unless said)
+
+| version | exact | e + c | 2-week | vs tuned | same height | same area | same access | 2026 | folds year / area | label |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Leader with "not Calabrian pine" instead of mixed** | **72%** | **72%** | **71%** | **+13 (+5..+21)** | **67%** | **71%** | **71%** | 77% | 5/5 · 4/5 | clearly better |
+| Leader + black pine bonus | 72% | 72% | 71% | +12 (+5..+20) | 64% | 70% | 70% | 78% | 5/5 · 4/5 | clearly better |
+| Wider fair pick (with temperature) | 70% | 70% | 69% | +11 | 64% | 69% | 69% | 78% | 5/5 · 4/5 | clearly better |
+| *Round 3 leader (fair weights)* | 70% | 70% | 70% | +11 | 63% | 68% | 68% | 78% | 5/5 · 4/5 | clearly better |
+| Temperature + mixed (2 layers) | 70% | 68% | 68% | +9 | 60% | 65% | 66% | 78% | 4/5 · 4/5 | clearly better |
+| Trees + mixed, picked fairly (NO weather) | 66% | 68% | 67% | +9 | 64% | 65% | 68% | 78% | 4/5 · 4/5 | clearly better |
+| Leader with golden oak instead of mixed | 66% | 65% | 64% | +5 | 57% | 63% | 63% | 68% | 4/5 · 3/5 | maybe (luck?) |
+| **Tuned (reference)** | 58% | 59% | 61% | – | 55% | 59% | 59% | 66% | – | – |
+
+Per month and area (exact + candidate):
+
+| version | Dec | Jan | Feb | Mar | Apr | Oct | Nov | High Troodos | Paphos forest | Akamas | Limassol hills | East | top 10% |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tuned | 52 | 45 | 64 | 70 | 62 | 79 | 72 | 69 | 78 | 45 | 36 | 37 | 18% |
+| Round 3 leader | 66 | 62 | 62 | 71 | 72 | 87 | 83 | 79 | 66 | 62 | 47 | 65 | 22% |
+| **not Calabrian pine** | **68** | **69** | 60 | 67 | 70 | **92** | 83 | **85** | 66 | 56 | 45 | 64 | **30%** |
+| no weather (trees + mixed) | 61 | 64 | 66 | 70 | 76 | 82 | 77 | 79 | 68 | 68 | 40 | 55 | 29% |
+
+**Checks**
+- **Wider fair grid = a flat top.** 80 settings with temperature: the best 5 all score 67.8–67.9% on the old finds
+  (the Round 3 leader is one of them). So the exact numbers hardly matter, as long as **mixed weighs more than tree
+  cover**. The edge worry from Round 3 is gone.
+- **Leave one area out** (re-pick on 2025-and-earlier finds of the other 4 areas, then score the left-out area):
+  the re-picked map beats tuned in **3 of 5 areas** (High Troodos 73 vs 70, Limassol hills 48 vs 40, East 55 vs 38),
+  loses in Paphos forest (67 vs 79) and Akamas (35 vs 44). Picks change with the area left out (mixed 0.15–0.40).
+
+**Lessons**
+1. **It's Calabrian pine that the finds avoid**, not pine in general. Scoring "share of the canopy that is NOT
+   Calabrian pine" gives the best map so far: **72% (+13, range +5..+21)**, same height 67%, top 10% hit rate 30%.
+   Black pine as an extra bonus does the same (72%).
+2. **Walkers don't explain it.** Ranked only against forest equally far from a road or path, the leaders keep their
+   lead (+9 to +12). Finds DO hug paths (87% within 100 m), but so do the random forest spots they are compared with.
+3. **Weather adds only ~2 points to WHERE.** Trees + mixed with no weather at all: 68%. Temperature mostly says
+   "the right height for the month"; the forest itself says most of the rest. Weather is for WHEN, not WHERE.
+4. **The settings sit on a flat top**: many weight mixes tie. Good sign (not a lucky knife-edge), but it also means
+   the data can't tell the fine settings apart.
+5. **Areas still disagree.** Left out, Akamas and Paphos forest are not well predicted by the other areas. Each area
+   has its own forest; 104 finds can't learn all five.
+
+**Probably luck / not sure:** "not Calabrian" scores best in **High Troodos (85%)**, where black pine grows only above
+1,200 m: part of its gain may be height again (same height still +12, so not all). On the **9 exact 2026 finds**
+tuned is still slightly ahead (80% vs 73–77%). Lessons are getting smaller (+2 per round): **time for the final.**
+
+**Next: the final** (see the plan sent to Real; run only after Real says go).

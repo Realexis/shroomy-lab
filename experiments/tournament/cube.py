@@ -75,7 +75,7 @@ def main():
         likely_tree=h18["likely_tree"][rows, cols].astype("int8"),
         burn_ord=burn,
         **{f"tm_{k}": np.nan_to_num(v).astype("float32") for k, v in tm.items()
-           if k in ("tree_cover", "pine", "oak", "other", "confidence")})
+           if k in ("tree_cover", "pine", "oak", "other", "confidence", "pine_black", "pine_calabrian", "oak_golden")})
     print(f"cube: {len(rows):,} squares ({f18[rows, cols].sum():,} in the 2018 forest), "
           f"{len(w['dates'])} days {w['dates'][0]} .. {w['dates'][-1]} ({time.time() - t0:.0f} s)")
 
