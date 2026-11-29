@@ -1,0 +1,47 @@
+{
+ "note": "Leave-one-area-out folds. Each find goes to the NEAREST of these public landmark points (not derived from finds): Troodos square, Stavros tis Psokas, Akamas, the hills north of Limassol, Machairas.",
+ "landmarks_lonlat": {
+  "High Troodos": [
+   32.88,
+   34.93
+  ],
+  "Paphos forest": [
+   32.63,
+   35.03
+  ],
+  "Akamas and west": [
+   32.35,
+   35.02
+  ],
+  "Limassol hills": [
+   33.08,
+   34.76
+  ],
+  "East (Machairas, Nicosia)": [
+   33.25,
+   34.98
+  ]
+ },
+ "centres": {
+  "High Troodos": [
+   489040.48154437414,
+   3865286.9468115275
+  ],
+  "Paphos forest": [
+   466249.1345761263,
+   3876432.512484703
+  ],
+  "Akamas and west": [
+   440700.42229763616,
+   3875454.024937838
+  ],
+  "Limassol hills": [
+   507321.384011816,
+   3846431.417697327
+  ],
+  "East (Machairas, Nicosia)": [
+   522818.4880299025,
+   3870853.6840072162
+  ]
+ }
+}
