@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026 replay (lab, this Mac only)</title>
+<!-- LOCAL ONLY: shows exact find spots. Never publish this page or its data folder. Serve with serve.py. -->
+<link rel="stylesheet" href="/lib/maplibre/maplibre-gl.css">
+<script src="/lib/pmtiles/pmtiles.js"></script>
+<script src="/lib/basemaps/basemaps.js"></script>
+<style>
+  :root { --ink: #1b2620; --soft: #4f5f55; --bg: #f3f0e7; --card: #fffdf7; --line: #d8d2c2; --accent: #1f5f8a; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  .safety { position: absolute; z-index: 3; top: 0; left: 0; right: 0; background: #7a1f1f; color: #fff; font-weight: 700;
+    font-size: 13px; padding: 6px 12px; text-align: center; }
+  .panel { position: absolute; z-index: 2; left: 12px; bottom: 28px; width: min(380px, calc(100% - 24px)); background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.18); padding: 10px 12px; }
+  .panel h1 { font-size: 16px; margin: 0 0 2px; }
+  .panel .local { color: #7a1f1f; font-weight: 700; font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .row label { min-width: 46px; color: var(--soft); font-weight: 700; }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); min-width: 160px; }
+  .vers button, .tiers button, #play { font: inherit; font-weight: 700; border: 1px solid var(--line); background: transparent;
+    color: var(--soft); border-radius: 999px; padding: 4px 10px; min-height: 32px; cursor: pointer; }
+  .vers button[aria-pressed=true], .tiers button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #play { background: var(--accent); color: #fff; border-color: var(--accent); min-width: 44px; }
+  .day { font-size: 18px; font-weight: 800; }
+  .bar { height: 10px; border-radius: 5px; margin-top: 8px;
+    background: linear-gradient(90deg, #23413f 0%, #3e6b57 30%, #7e9f55 50%, #e3c24a 65%, #ffa040 80%, #ff5a36 100%); }
+  .scale { display: flex; justify-content: space-between; color: var(--soft); font-size: 12px; }
+  .what { color: var(--soft); font-size: 13px; margin-top: 6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #555; }
+  .maplibregl-popup-content { font: 14px/1.35 system-ui, sans-serif; color: var(--ink); }
+  .pop b { display: block; font-size: 15px; }
+  .pop table { border-collapse: collapse; margin-top: 4px; }
+  .pop td { padding: 1px 8px 1px 0; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="safety">Conditions only. Never eat a wild mushroom based on this map, an app or an AI. Emergency 112 · Poison Centre 1401</div>
+<div class="panel">
+  <h1>2026 replay: score and finds</h1>
+  <div class="local">Lab, this Mac only. Exact find spots: never share.</div>
+  <div class="row vers" role="group" aria-label="Score version">
+    <button data-v="live" aria-pressed="true">Live</button>
+    <button data-v="lab" aria-pressed="false">Lab tweak</button>
+    <button data-v="new" aria-pressed="false">New trees</button>
+    <button data-v="tuned" aria-pressed="false">Tuned (to 2025)</button>
+  </div>
+  <div class="row"><label for="month">Month</label><input id="month" type="range" min="0" value="0" step="1"></div>
+  <div class="row"><label for="dayr">Day</label><input id="dayr" type="range" min="0" value="0" step="1">
+    <button id="play" aria-label="Play">▶</button></div>
+  <div class="row"><span class="day" id="daylabel">…</span><span id="count" class="what"></span></div>
+  <div class="row tiers" role="group" aria-label="Find groups">
+    <button data-t="exact" aria-pressed="true"><span class="dot" style="background:#d6336c"></span> Exact</button>
+    <button data-t="candidate" aria-pressed="true"><span class="dot" style="background:#f08c00"></span> Candidate</button>
+    <button data-t="any_mushroom" aria-pressed="true"><span class="dot" style="background:#7048e8"></span> Any mushroom</button>
+  </div>
+  <div class="row"><label><input type="checkbox" id="near"> also show finds 3 days either side (paler)</label></div>
+  <div class="bar" aria-hidden="true"></div>
+  <div class="scale"><span>Poor</span><span>Very good conditions</span></div>
+  <div class="what" id="what"></div>
+</div>
+<script type="module">
+import * as maplibregl from "/lib/maplibre/maplibre-gl.mjs";
+
+const WHAT = {
+  live: "Live map as it is: 2018 forest, live settings.",
+  lab: "Lab: 2018 forest + 15% pine squares, cooler 6–13 °C band, no water gate, 2× shade. (Picked on data that included 2026.)",
+  new: "2025 tree map (15%+ tree cover) as the forest, live settings.",
+  tuned: "Lab forest, settings picked on finds up to 2025 only: 4–10 °C band, no water gate, 2× shade.",
+};
+const STOPS = [[0, [35, 65, 63]], [30, [62, 107, 87]], [50, [126, 159, 85]], [65, [227, 194, 74]], [80, [255, 160, 64]], [100, [255, 90, 54]]];
+const ALPHA = [[0, 0.62], [50, 0.7], [65, 0.85], [80, 0.95], [100, 0.95]];
+const lerp = (st, x) => { for (let i = 1; i < st.length; i++) if (x <= st[i][0]) { const [a, va] = st[i - 1], [b, vb] = st[i], k = (x - a) / (b - a);
+  return Array.isArray(va) ? va.map((c, j) => c + (vb[j] - c) * k) : va + (vb - va) * k; } return st[st.length - 1][1]; };
+const LUT = new Uint8ClampedArray(101 * 4);
+for (let s = 0; s <= 100; s++) { const c = lerp(STOPS, s); LUT.set([c[0], c[1], c[2], Math.round(lerp(ALPHA, s) * 255)], s * 4); }
+
+const meta = await (await fetch("data/meta.json")).json();
+const idx = new Uint16Array(await (await fetch("data/index.bin")).arrayBuffer());
+const forest = {}; for (const v of meta.versions) forest[v] = new Uint8Array(await (await fetch(`data/forest_${v}.bin`)).arrayBuffer());
+const finds = await (await fetch("data/finds.json")).json();
+const months = Object.keys(meta.months);
+const cache = {};
+async function monthData(v, m) {
+  const k = `${v}_${m}`;
+  if (!cache[k]) cache[k] = new Uint8Array(await (await fetch(`data/${k}.bin`)).arrayBuffer());
+  return cache[k];
+}
+
+const canvas = document.createElement("canvas"); canvas.width = meta.width; canvas.height = meta.height;
+const ctx = canvas.getContext("2d"); const img = ctx.createImageData(meta.width, meta.height);
+const state = { v: "live", m: 0, d: 0, tiers: new Set(["exact", "candidate", "any_mushroom"]), near: false, playing: null };
+
+const protocol = new pmtiles.Protocol(); maplibregl.addProtocol("pmtiles", protocol.tile);
+const A = "https://protomaps.github.io/basemaps-assets";
+const map = new maplibregl.Map({ container: "map", bounds: [[32.2, 34.5], [34.65, 35.75]], fitBoundsOptions: { padding: { top: 40, bottom: 20, left: 20, right: 20 } },
+  style: { version: 8, glyphs: `${A}/fonts/{fontstack}/{range}.pbf`, sprite: `${A}/sprites/v4/light`,
+    sources: { protomaps: { type: "vector", url: "pmtiles:///tiles/basemap.pmtiles",
+      attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>' } },
+    layers: basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "en" }).filter((l) => !/country|boundaries/.test(l.id)) } });
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+window.map = map;                                     // handy for checks in the browser console
+
+const $ = (id) => document.getElementById(id);
+const monthR = $("month"), dayR = $("dayr");
+monthR.max = months.length - 1;
+
+async function draw() {
+  const m = months[state.m], days = meta.months[m];
+  state.d = Math.min(state.d, days.length - 1); dayR.max = days.length - 1; dayR.value = state.d; monthR.value = state.m;
+  const date = days[state.d], arr = await monthData(state.v, m), N = meta.squares, off = state.d * N, f = forest[state.v], px = img.data;
+  for (let k = 0; k < idx.length; k++) {
+    const s = idx[k], o = k * 4;
+    if (s === 65535 || !f[s]) { px[o + 3] = 0; continue; }
+    const l = arr[off + s] * 4; px[o] = LUT[l]; px[o + 1] = LUT[l + 1]; px[o + 2] = LUT[l + 2]; px[o + 3] = LUT[l + 3];
+  }
+  ctx.putImageData(img, 0, 0);
+  const src = map.getSource("score"); if (src) { src.play(); requestAnimationFrame(() => requestAnimationFrame(() => src.pause())); }
+  $("daylabel").textContent = new Date(date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  $("what").textContent = WHAT[state.v];
+  const t0 = new Date(date + "T12:00:00").getTime(), D = 86400000;
+  const feats = finds.features.filter((x) => state.tiers.has(x.properties.tier)).map((x) => {
+    const dd = Math.round((new Date(x.properties.date + "T12:00:00").getTime() - t0) / D);
+    return { ...x, properties: { ...x.properties, off: dd } };
+  }).filter((x) => x.properties.off === 0 || (state.near && Math.abs(x.properties.off) <= 3));
+  map.getSource("finds")?.setData({ type: "FeatureCollection", features: feats });
+  const today = feats.filter((x) => x.properties.off === 0).length;
+  $("count").textContent = `${today} find${today === 1 ? "" : "s"} this day`;
+}
+
+map.on("load", () => {
+  map.addSource("score", { type: "canvas", canvas, coordinates: meta.corners, animate: false });
+  map.addLayer({ id: "score", type: "raster", source: "score", paint: { "raster-resampling": "nearest", "raster-fade-duration": 0 } });
+  map.addSource("finds", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({ id: "finds", type: "circle", source: "finds", paint: {
+    "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 9],
+    "circle-color": ["match", ["get", "tier"], "exact", "#d6336c", "candidate", "#f08c00", "#7048e8"],
+    "circle-opacity": ["case", ["==", ["get", "off"], 0], 1, 0.4],
+    "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+  map.on("click", "finds", (e) => {
+    const p = e.features[0].properties, obj = (x) => (typeof x === "string" ? JSON.parse(x) : x);
+    const sc = obj(p.scores), fo = obj(p.forest);
+    const rows = meta.versions.map((v) => `<tr><td>${v}</td><td><b style="display:inline">${fo[v] ? sc[v] : "–"}</b></td><td>${fo[v] ? "" : "not its forest"}</td></tr>`).join("");
+    new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setHTML(`<div class="pop"><b>${p.name}</b>${p.date} · ${p.tier}` +
+      `${p.acc != null && p.acc !== "null" ? ` · ±${Math.round(p.acc)} m` : ""}<br>Tree cover here (2025 map): ${p.tree == null || p.tree === "null" ? "?" : Math.round(p.tree * 100) + "%"}` +
+      `<table><tr><td colspan="3">Score on the find day</td></tr>${rows}</table></div>`).addTo(map);
+  });
+  map.on("mouseenter", "finds", () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", "finds", () => (map.getCanvas().style.cursor = ""));
+  // start on the busiest find day
+  const per = {}; for (const x of finds.features) per[x.properties.date] = (per[x.properties.date] || 0) + 1;
+  const best = Object.entries(per).sort((a, b) => b[1] - a[1])[0][0];
+  state.m = months.indexOf(best.slice(0, 7)); state.d = meta.months[best.slice(0, 7)].indexOf(best);
+  draw();
+});
+
+document.querySelector(".vers").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; state.v = b.dataset.v;
+  document.querySelectorAll(".vers button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw();
+});
+document.querySelector(".tiers").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t;
+  state.tiers.has(t) ? state.tiers.delete(t) : state.tiers.add(t); b.setAttribute("aria-pressed", String(state.tiers.has(t))); draw();
+});
+monthR.addEventListener("input", () => { state.m = +monthR.value; draw(); });
+dayR.addEventListener("input", () => { state.d = +dayR.value; draw(); });
+$("near").addEventListener("change", (e) => { state.near = e.target.checked; draw(); });
+$("play").addEventListener("click", () => {
+  if (state.playing) { clearInterval(state.playing); state.playing = null; $("play").textContent = "▶"; return; }
+  $("play").textContent = "❚❚";
+  state.playing = setInterval(() => {
+    const n = meta.months[months[state.m]].length;
+    if (state.d < n - 1) state.d++; else if (state.m < months.length - 1) { state.m++; state.d = 0; } else { state.m = 0; state.d = 0; }
+    draw();
+  }, 350);
+});
+</script>
+</body>
+</html>

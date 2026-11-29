@@ -172,3 +172,13 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - Lab map: **"Trees 50 m"** button (pine / oak / other, 50 m, zoom in), `lab_trees50.pmtiles` 11 MB. Phone buttons slightly tighter so six fit.
 - **Decision: none** (Real decides after reading).
 - **Old vs new trees switch** (Real's brief, 29 Nov): replaces the "Trees 50 m" button. Switch "Old trees (2018)" / "New trees (2025)"; zoom picks 250 m score or 50 m tree patches, the switch picks the data. New 250 m score = same code + saved 27 Nov weather on the 15% tree layer (`export_score_new.py` → `lab_cells_new.pmtiles` 2.6 MB): 32,853 squares vs 39,710 (9,463 gone, 2,606 added); same score where both have forest. Old 50 m = 2018 forest type, same colours (`export_web.py --old` → `lab_trees50_2018.pmtiles` 7.7 MB). While on, the 50 m heat map is hidden; tap cards stay the old ones. No scoring change, nothing live.
+
+---
+
+## 2026-11-29 — 2026 simulation (add-on) → `reports/SIM-2026-REPORT.md`
+- Real's brief: load the Cyprus Mushroom Finds export (490 rows: exact 263, candidate 177, any_mushroom 50), score every day of 2026, test against the 2026 finds, keep tiers apart, tune on 2025 and earlier only. Lab only.
+- Weather 1 Jan – 28 Nov 2026 was almost all on this Mac already (back-test + typical-year files, same model as live); only 27–28 Nov fetched (~7 calls).
+- 4 versions: live, lab (tweak), new (2025 tree map 15%), tuned (picked on 2022–25 finds: 4–10 °C band, no gate, 2× shade). The exp-06 tweak was picked on data that includes 2026, so only "tuned" is a clean 2026 check.
+- Results: lab and tuned put more finds in the top 10% of squares and win +4 on the 14-day test (clear, small); no version picks the day (~coin toss); new trees no gain. ~60% of 2026 finds are outside every forest, mostly decomposers and wood fungi. Rain rule fits 2026 tree mushrooms (none before day 23) but not the dry 2024–25 autumns.
+- Local-only viewer: `experiments/sim-2026/viewer/` (serve.py → http://127.0.0.1:5191/). Not in the site build; its data folder is git-ignored.
+- **Decision: none** (Real decides after reading).

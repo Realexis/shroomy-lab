@@ -35,3 +35,8 @@ data/tree_mix/
 experiments/tree-mix/results/*.tif
 experiments/tree-mix/results/*.npz
 experiments/tree-mix/results/test_*.json
+# 2026 simulation: exact find spots, weather, day maps and per-find results stay on this Mac (private).
+# Only the scripts, the viewer page (no data) and the summary report are public.
+experiments/sim-2026/weather/
+experiments/sim-2026/results/
+experiments/sim-2026/viewer/data/
