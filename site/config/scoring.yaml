@@ -181,3 +181,15 @@ public_view:
   h3_resolution: 7                   # H3 res 7 hexagons, ~2.4 km across [BRIEF: "~2 km hexagons"]
   min_open_forest_cells: 4           # [DRAFT] hide hexagons with less than ~0.25 km² of open forest
   aggregate: mean                    # [DRAFT] mean score of the open forest cells in the hexagon
+
+# ---------------------------------------------------------------------
+# LAB ONLY: the WHERE part (Tournament of Maps, 29 Nov 2026, the 🥈 "Mixed forest" version;
+# reports/TOURNAMENT-REPORT.md). Code: pipeline/shroomy/score/where.py. Real chose it as the lab's "where"
+# (it tied with the champion and did a little better on the unseen village-level finds).
+# Not used by the map build yet: the lab map becomes where x when after the weather tournament.
+# Before this was added: git tag lab-score-tuned.
+# ---------------------------------------------------------------------
+where:
+  weights: {temperature: 0.25, tree_cover: 0.10, mixed: 0.40}   # [TOURNAMENT] picked on 2025-and-earlier finds
+  tree_cover_ramp: [0.10, 0.60]      # [TOURNAMENT] share of the square under trees: 0 at 10%, full at 60%
+  mixed_ramp: [0.0, 0.40]            # [TOURNAMENT] share of the canopy that is not pine: 0 at 0%, full at 40%

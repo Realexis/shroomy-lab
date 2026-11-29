@@ -44,3 +44,5 @@ experiments/sim-2026/viewer/data/
 experiments/typical-forest/results/
 # Tournament of Maps: the cube, per-round results (per-find wins) stay on this Mac (private)
 experiments/tournament/results/
+# Weather tournament: weather per find square, per-find results (private)
+experiments/weather-tournament/results/
