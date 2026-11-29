@@ -9,6 +9,40 @@
 
 Lab only. **No scoring changed, nothing live changed.** Exact find spots stay on this Mac. This page shows totals only.
 
+## Update: the new finds added (29 Nov, later)
+- **No new GPS spots came in.** Every find with good GPS was already in the test.
+- **The new finds are "village-level"**: museum specimens, DNA records and papers, with the place known to **1–5 km**.
+  - The finds project set these places by rule, never guessed (lab Past finds: "near").
+  - A 25 m circle makes no sense for them. So each one is a circle **as wide as its place uncertainty** (mostly 3 km), scored by the average of its forest squares that month. It is compared with random forest circles of the same size.
+  - Finds with no forest inside their circle are left out.
+  - Rough places (8–30 km) were left out: too vague.
+- **Village-level finds near forest: 185** (saprotrophs out), **80 of them tree mushrooms**. Many are from the 1970s–2010s.
+
+| finds | live | **tuned** | tuned + new tree map |
+|---|---|---|---|
+| GPS, 25 m circle (104) | 51% | **59%** | 55% |
+| village-level, 1–5 km circle (185) | 51% | **57%** (50–64) | 56% |
+| village-level, tree mushrooms only (80) | 52% | **62%** (53–71) | 62% |
+| GPS, all mushrooms incl. saprotrophs (195) | 50% | **58%** (53–63) | 54% |
+| village-level, all mushrooms incl. saprotrophs (271) | 49% | **55%** | 53% |
+
+- **The new finds tell the same story:** live is a coin toss and tuned is ahead. Tuned is strongest for **tree mushrooms** (62%).
+- **Including saprotrophs changes little** (58% vs 59%).
+
+**All mushrooms in the trees, per month** (GPS + village-level together, saprotrophs out, 2018 forest). Win rate: tuned (live in brackets).
+
+| | Dec | Jan | Feb | Mar | Apr | Sep | Oct | Nov |
+|---|---|---|---|---|---|---|---|---|
+| finds in the trees | 44 | 65 | 25 | 35 | 26 | 14 | 27 | 44 |
+| win, tuned (live) | 58% (37%) | **46% (40%)** | 57% (66%) | 60% (61%) | **74% (50%)** | **29% (47%)** | **72% (63%)** | **65% (56%)** |
+
+- **Good months for tuned: Oct, Nov, Apr** (65–74%). Dec is better now (58%).
+- **Weak months:**
+  - **January** (65 finds, the busiest month) is still a coin toss for both.
+  - **September** (14 finds) is *worse* than chance for tuned. Its cold band rates the warm early autumn low.
+- May–Aug: 0–4 finds each, too few to judge.
+- Total: **289 find spots in the trees** (104 GPS + 185 village-level), plus 91 GPS and 86 village-level saprotrophs in the side runs.
+
 ## How it works
 - **Map:** 12 monthly maps, Dec 2025 – Nov 2026 (November = 1–28 Nov), real weather. Each map is the average daily score for its month.
 - **Versions:**

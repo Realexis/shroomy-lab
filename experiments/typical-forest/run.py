@@ -157,21 +157,25 @@ def main():
     cache.write_text(json.dumps(rand))
     print(f"random circles done ({time.time() - t0:.0f} s)")
 
-    recs = [r for r in finds() if r["tier"] in ("exact", "candidate") and r["grows"] != "saprotroph"]
-    seen, spots = set(), []
-    for r in sorted(recs, key=lambda r: (r["tier"] != "exact", r["date"], r["id"])):      # exact first when merging
-        k = (r["date"], r["row"], r["col"])
-        if k in seen: continue
-        seen.add(k); spots.append(r)
+    recs = [r for r in finds() if r["tier"] in ("exact", "candidate")]        # saprotrophs kept for the "all mushrooms" run
+    spots = sorted(recs, key=lambda r: (r["tier"] != "exact", r["date"], r["id"]))      # exact first when merging
     for r in spots: r["trees25"] = tree_stats(tm, tidx, r["x"], r["y"])
 
     per_ver = {}
     summary, rows_out = {"days_per_month": dict(zip([MON[m - 1] for m in MONTHS], ndays.astype(int).tolist())),
                          "squares": {k: int(m.sum()) for k, m in fmasks.items()}}, []
-    for tier_name, tiers in (("exact", ("exact",)), ("exact + candidate", ("exact", "candidate"))):
+    RUNS = (("exact", ("exact",), False), ("exact + candidate", ("exact", "candidate"), False),
+            ("all mushrooms, saprotrophs too (exact + candidate)", ("exact", "candidate"), True))
+    for tier_name, tiers, with_sapro in RUNS:
         S = summary[tier_name] = {}
         for fk, fm in fmasks.items():
-            sel = [(r, circle(grid, fm, r["x"], r["y"])) for r in spots if r["tier"] in tiers]
+            # same day + same 250 m square = one find spot, counted within each run (exact kept first)
+            seen, sel = set(), []
+            for r in spots:
+                if r["tier"] not in tiers or (not with_sapro and r["grows"] == "saprotroph"): continue
+                k = (r["date"], r["row"], r["col"])
+                if k in seen: continue
+                seen.add(k); sel.append((r, circle(grid, fm, r["x"], r["y"])))
             inside = [(r, c) for r, c in sel if c]
             S[f"forest {fk}"] = {"spots_all": len(sel), "spots_inside": len(inside),
                                  "per_month": {MON[m - 1]: sum(r["month"] == m for r, _ in inside) for m in MONTHS},
@@ -228,9 +232,12 @@ def main():
                       f"  same altitude {res['win_same_alt'][0] * 100:.0f}% ({res['win_same_alt'][1] * 100:.0f}-{res['win_same_alt'][2] * 100:.0f})"
                       + (f"  tuned-live {res['vs_live'][0] * 100:+.0f} ({res['vs_live'][1] * 100:+.0f}..{res['vs_live'][2] * 100:+.0f}),"
                          f" same altitude {res['vs_live_same_alt'][0] * 100:+.0f} ({res['vs_live_same_alt'][1] * 100:+.0f}..{res['vs_live_same_alt'][2] * 100:+.0f})" if "vs_live" in res else ""))
+    near = near_test(maps, rows, cols, fmasks, band)
+    near_finds = near.pop("_finds")                 # private spots: viewer only, never in summary.json
+    summary["near (within 5 km)"] = near
     (OUT / "summary.json").write_text(json.dumps(summary, indent=1, default=float))
     (OUT / "per_find.json").write_text(json.dumps(rows_out))
-    viewer_data(rows, cols, grid, maps, fmasks, spots)
+    viewer_data(rows, cols, grid, maps, fmasks, spots, near_finds)
     print(f"✓ done ({time.time() - t0:.0f} s)")
 
 
@@ -241,7 +248,7 @@ def win_mean(a, b):
 
 
 # ------------------------------------------------------------------ 6. viewer data (local only)
-def viewer_data(rows, cols, grid, maps, fmasks, spots):
+def viewer_data(rows, cols, grid, maps, fmasks, spots, near_finds=()):
     """Monthly maps on the sim-2026 viewer's squares (same index image), + finds of all years by month."""
     V = LAB / "experiments/sim-2026/viewer/data"
     sq = np.load(LAB / "experiments/sim-2026/results/squares.npz")
@@ -254,13 +261,76 @@ def viewer_data(rows, cols, grid, maps, fmasks, spots):
     for fk, fm in fmasks.items():
         fm[sq["rows"], sq["cols"]].astype("uint8").tofile(V / f"typ_forest_{fk}.bin")
     feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(r["lon"], 5), round(r["lat"], 5)]},
-              "properties": dict(month=r["month"], year=r["year"], tier=r["tier"], grows=r["grows"],
+              "properties": dict(month=r["month"], year=r["year"], tier=r["tier"], grows=r["grows"], km=0,
                                  name=r["species"] or r["genus"] or "(no name)", date=r["date"],
                                  inside={fk: bool(circle(grid, fm, r["x"], r["y"])) for fk, fm in fmasks.items()},
                                  **{f"t_{k}": v for k, v in r["trees25"].items()})} for r in spots]
+    feats += [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(r["lon"], 5), round(r["lat"], 5)]},
+               "properties": dict(month=r["month"], year=r["year"], tier="near", grows=r["grows"], km=round(r["radius"] / 1000, 1),
+                                  name=r["name"] or "(no name)", date=r["date"], place=r.get("place") or "",
+                                  inside=r["inside"])} for r in near_finds]
     (V / "typ_finds.json").write_text(json.dumps({"type": "FeatureCollection", "features": feats}))
     (V / "typ_meta.json").write_text(json.dumps({"months": [MON[m - 1] for m in MONTHS], "recipes": list(RECIPES),
                                                  "forests": list(fmasks), "first": START.isoformat(), "last": END.isoformat()}))
+
+
+# ------------------------------------------------------------------ 7. "near" finds (within 5 km), added 29 Nov
+NEAR_SRC = LAB / "site/data/web-private/finds_full.json"     # the lab's merged Past finds (experiments/01-past-finds)
+GROW = {"tree": "tree mushroom", "sapro": "saprotroph", "unsorted": "not sorted"}
+
+
+def near_test(maps, rows, cols, fmasks, band):
+    """Village-level finds (museum, DNA, papers…: the place is known to 1-5 km, set by the finds project's rules).
+    A 25 m circle makes no sense for them, so each is a circle as wide as its place uncertainty (its acc_m),
+    scored as the MEAN month score of the forest squares inside it, and compared with random forest circles of
+    the same size (centred on random forest squares), same month. Saprotrophs out (side line with them)."""
+    from scipy.spatial import cKDTree
+    from pyproj import Transformer
+    recs = json.load(open(NEAR_SRC))["records"]
+    to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32636", always_xy=True)
+    seen, nf = set(), []
+    for r in recs:
+        if r.get("lq") != "near" or r.get("group") != "mushroom" or not r.get("month") or not r.get("acc_m"): continue
+        k = ((r["date"] or "")[:10], round(r["lat"], 3), round(r["lon"], 3), r["name"])
+        if k in seen: continue
+        seen.add(k)
+        x, y = to_utm.transform(r["lon"], r["lat"])
+        nf.append(dict(r, x=x, y=y, radius=float(min(max(r["acc_m"], 1000), 5000)), grows=GROW.get(r.get("grow"), "not sorted"),
+                       place=r.get("place")))
+    out = {}
+    rng = np.random.default_rng(5)
+    cxy = np.c_[X0 + (cols + 0.5) * RES, Y0 - (rows + 0.5) * RES]
+    for fk, fm in fmasks.items():
+        fidx = np.nonzero(fm[rows, cols])[0]
+        tree = cKDTree(cxy[fidx])
+        for r in nf: r.setdefault("inside", {})[fk] = bool(tree.query_ball_point([r["x"], r["y"]], r["radius"]))
+        radii = sorted({r["radius"] for r in nf})
+        rand = {}
+        for rad in radii:                      # 1,500 random forest circles of each size
+            c = cxy[fidx[rng.integers(0, len(fidx), 1500)]] + (rng.random((1500, 2)) - 0.5) * RES
+            rand[rad] = [fidx[np.array(ii)] for ii in tree.query_ball_point(c, rad) if ii]
+        for rk, fk2 in VERSIONS:
+            if fk2 != fk: continue
+            M = maps[rk]
+            RMn = {rad: np.array([M[:, ii].mean(axis=1) for ii in rand[rad]]).T for rad in radii}
+            for gname, keep in (("tree mushrooms", ("tree mushroom",)), ("not saprotrophs", ("tree mushroom", "not sorted")),
+                                ("all mushrooms", ("tree mushroom", "not sorted", "saprotroph"))):
+                sel = [r for r in nf if r["grows"] in keep and r["inside"][fk]]
+                w, g, mon = [], [], []
+                for r in sel:
+                    mi = MONTHS.index(r["month"])
+                    ii = fidx[np.array(tree.query_ball_point([r["x"], r["y"]], r["radius"]))]
+                    w.append(win(M[mi, ii].mean(), RMn[r["radius"]][mi])); g.append(r["date"] or f"{r['year']}-{r['month']}"); mon.append(r["month"])
+                res = dict(n=len(w), win=cluster_boot(w, g), top25=cluster_boot([x >= .75 for x in w], g),
+                           top10=cluster_boot([x >= .9 for x in w], g),
+                           per_month={MON[m - 1]: sum(x == m for x in mon) for m in MONTHS},
+                           by_month={MON[m - 1]: (round(float(np.mean([x for x, mm in zip(w, mon) if mm == m])), 3)
+                                                  if m in mon else None) for m in MONTHS})
+                out.setdefault(gname, {})[f"{rk} / forest {fk}"] = res
+                print(f"[near, {gname:16s}] {rk:5s} forest {fk:4s} n={res['n']:3d}  win {res['win'][0] * 100:4.0f}% "
+                      f"({res['win'][1] * 100:.0f}-{res['win'][2] * 100:.0f})  top10 {res['top10'][0] * 100:3.0f}%  top25 {res['top25'][0] * 100:3.0f}%", flush=True)
+    out["_finds"] = nf
+    return out
 
 
 if __name__ == "__main__":
