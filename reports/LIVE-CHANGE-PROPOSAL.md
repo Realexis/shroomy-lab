@@ -42,7 +42,7 @@ Nothing below has been done on the live site. Nothing was written to the live re
 4. `pipeline/shroomy/export/web.py` and `score/species.py`:
    - The score now comes from the new formula, not from the 6-layer weighted sum.
    - Species filters: multiply by WHERE × WHEN in the same way.
-5. **New data file** `data/processed/trees_250m.tif` (about 3 MB), made from the 2025 tree map (the lab has it).
+5. **New data file** `data/processed/trees_250m.tif` (about 2 MB), made from the 2025 tree map (the lab has it).
    The live robot would need it in its data folder.
 6. Web cards (`web/src/...` + `i18n/en.ts`, `el.ts`):
    - "Why this score": replace the 6 layer bars with 3 lines: **Forest** (mixed / dense), **Height and season**,
