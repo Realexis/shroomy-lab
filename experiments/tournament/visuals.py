@@ -35,7 +35,7 @@ def leaderboard(rnd, key="ec_month", title=None):
         ax.plot([lo, hi], [i, i], color=c, lw=2, alpha=0.35, solid_capstyle="round")
         ax.plot(v, i, "o", ms=10, color=c, mec=SURF, mew=2, zorder=3)
         ax.text(hi + 1.2, i, f"{v:.0f}%", va="center", fontsize=13, color=INK, fontweight="bold" if ref else None)
-    ax.set_yticks(range(len(rs)), [r["name"] for r in rs], fontsize=13, color=INK)
+    ax.set_yticks(range(len(rs)), [r["name"] for r in rs], fontsize=12, color=INK)
     ax.axvline(50, color=INK2, lw=1, ls=(0, (4, 3)))
     ax.text(50, len(rs) - 0.3, "coin toss", ha="center", fontsize=11, color=INK2)
     ax.set_xlim(30, 85)
@@ -48,7 +48,7 @@ def leaderboard(rnd, key="ec_month", title=None):
              "Dot = score, line = 95% range.  Orange = lab's tuned map, grey = live map.", fontsize=12.5, color=INK2, va="top")
     fig.text(0.05, 0.02, BANNER, fontsize=12, color=INK, va="bottom",
              bbox=dict(boxstyle="round,pad=0.6", fc="#fff4d6", ec="#eda100"))
-    fig.subplots_adjust(left=0.36, right=0.95, top=0.88, bottom=0.12)
+    fig.subplots_adjust(left=0.43, right=0.95, top=0.88, bottom=0.12)
     p = OUT / f"leaderboard_round{rnd}.png"
     fig.savefig(p, facecolor=SURF); plt.close(fig)
     print("wrote", p)
