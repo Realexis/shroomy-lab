@@ -3,8 +3,10 @@
 Reads (both read-only, both private, never committed):
   - the lab's own records:      data/finds/finds.json                      (2,356, from fetch_finds.py + enrich_finds.py)
   - the finds project's file:   ../cyprus-mushroom-finds/data/finds.json   (972, lab format + extra fields)
-Writes only the small file the lab map reads: site/web/public/data/finds.json (git-ignored; reaches the
-public phone copy only with PUBLISH_FINDS=1 in publish.sh, after Real's OK).
+Writes the FULL map file (exact spots) to site/data/web-private/finds_full.json: local only, served only by
+the local dev server, never built into the site. Then make_public_finds.py writes the PUBLIC copy
+site/web/public/data/finds.json (spots that could be exact moved up to 1 km). Both git-ignored; the public
+copy reaches the phone copy only with PUBLISH_FINDS=1 in publish.sh, after Real's OK.
 
 What it adds
   - New records (ids the lab does not have): museum specimens without GPS, GenBank DNA records, papers,
@@ -35,6 +37,8 @@ LAB = Path(__file__).resolve().parents[2]
 PROJECT = LAB.parent / "cyprus-mushroom-finds"
 sys.path.insert(0, str(LAB / "experiments/sim-2026"))
 from sim import growth_group  # noqa: E402  (the lab's own tree-mushroom / saprotroph grouping)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_public_finds  # noqa: E402
 
 NEAR_M = 5000
 KEEP = ["id", "name", "common", "date", "year", "month", "lat", "lon", "acc_m", "loc", "group", "kind",
@@ -95,12 +99,14 @@ def main():
         if is_new and rec["has_photo"] and not rec["photo"]: log["new · photo at source only"] += 1
         out.append(rec)
 
-    web = LAB / "site/web/public/data/finds.json"
-    json.dump(dict(fetched=lab["fetched"], added=f"finds project, {len([o for o in out if o.get('new')])} records",
-                   records=out), open(web, "w"), ensure_ascii=False, separators=(",", ":"))
+    web = make_public_finds.FULL
+    web.parent.mkdir(parents=True, exist_ok=True)
+    json.dump(dict(fetched=lab["fetched"], privacy="FULL: exact find spots, local only", records=out),
+              open(web, "w"), ensure_ascii=False, separators=(",", ":"))
     for k, v in sorted(log.items()): print(f"  {k}: {v}")
     print(f"  grows: {dict(Counter(o['grow'] for o in out if o['group'] == 'mushroom'))}")
-    print(f"✓ {len(out)} records -> {web.relative_to(LAB)} ({web.stat().st_size // 1024} kB)")
+    print(f"✓ {len(out)} records -> {web.relative_to(LAB)} ({web.stat().st_size // 1024} kB, local only)")
+    make_public_finds.main()
 
 
 if __name__ == "__main__":

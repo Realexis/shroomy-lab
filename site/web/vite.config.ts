@@ -11,6 +11,16 @@ function privateData(): Plugin {
     name: "private-data-dev-only",
     apply: "serve",
     configureServer(server) {
+      // LAB: the full finds files (exact spots) replace the public ones on this Mac only. A build always
+      // carries the public copies in public/data (made by experiments/01-past-finds/make_public_finds.py).
+      const FULL: Record<string, string> = { "/data/finds.json": "finds_full.json", "/data/lab_year_finds.geojson": "lab_year_finds_full.geojson" };
+      server.middlewares.use((req, res, next) => {
+        const name = FULL[(req.url ?? "").split("?")[0]];
+        const file = name && resolve(dir, name);
+        if (!file || !existsSync(file)) return next();
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
+        createReadStream(file).pipe(res);
+      });
       server.middlewares.use("/private/", (req, res, next) => {
         const file = resolve(dir, (req.url ?? "").split("?")[0].replace(/^\//, ""));
         if (!file.startsWith(dir) || !existsSync(file)) return next();

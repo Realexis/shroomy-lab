@@ -18,6 +18,7 @@ interface Rec {
   source: string; link: string; observer: string | null; licence: string;
   photo: { url: string; licence: string; credit: string | null } | null; has_photo: boolean; district: string;
   lq: Loc; kg: Kind; grow: Grow; new?: boolean; note?: string; place?: string; idc?: string; pchk?: boolean;
+  moved?: boolean;   // public copy only: a spot that could be exact, moved up to 1 km (make_public_finds.py)
 }
 type Loc = "exact" | "likely" | "near" | "rough" | "blurred";
 type Kind = "photo" | "specimen";
@@ -58,6 +59,7 @@ export class PastFinds {
   private kinds = new Set<Kind>(KINDS.map(([k]) => k));
   private grows = new Set<Grow>(GROWS.map(([g]) => g));
   private onlyNew = false;
+  private full = false;                        // true = the full file with exact spots (local lab only)
   private timer = 0;
   private panel: HTMLElement;
   private btn!: HTMLButtonElement;
@@ -84,7 +86,7 @@ export class PastFinds {
 
   private setArea(r: Rec | null) {
     const src = this.map.getSource("finds-area") as maplibregl.GeoJSONSource | undefined;
-    const show = r && r.acc_m && (r.lq === "near" || r.lq === "rough" || r.lq === "blurred");
+    const show = r && r.acc_m && (r.lq === "near" || r.lq === "rough" || r.lq === "blurred" || r.moved);
     src?.setData({ type: "FeatureCollection", features: show ? [circle(r.lon, r.lat, r.acc_m!)] : [] });
   }
 
@@ -117,6 +119,7 @@ export class PastFinds {
       try {
         const d = await fetch(this.dataUrl, { cache: "no-cache" }).then((r) => r.json());
         this.recs = d.records as Rec[];
+        this.full = String(d.privacy ?? "").startsWith("FULL");
       } catch {
         this.panel.hidden = false;
         this.panel.innerHTML = `<p class="fp-note">Could not load the finds file.</p>`;
@@ -219,7 +222,8 @@ export class PastFinds {
         ${GROUPS.map(([g, label]) => `<button type="button" data-g="${g}" aria-pressed="true"><span class="sw" style="background:${COLOURS[g]}"></span>${label}</button>`).join("")}
       </div>
       <div class="fp-chips fp-locs" role="group" aria-label="How exact the location is">
-        ${LOCS.map(([l, label]) => `<button type="button" data-l="${l}" aria-pressed="true"><i class="k ${l}"></i>${label}</button>`).join("")}
+        ${LOCS.filter(([l]) => this.recs.some((r) => r.lq === l)).map(([l, label]) => [l, l === "blurred" && !this.full ? "Moved or blurred" : label])
+          .map(([l, label]) => `<button type="button" data-l="${l}" aria-pressed="true"><i class="k ${l}"></i>${label}</button>`).join("")}
       </div>
       <details class="fp-more">
         <summary>More filters</summary>
@@ -234,7 +238,8 @@ export class PastFinds {
           <button type="button" data-n="1" aria-pressed="false">Only new (finds project, ${this.recs.filter((r) => r.new).length})</button>
         </div>
       </details>
-      <p class="fp-note">Public records of what people saw. A record says nothing about eating.</p>`;
+      <p class="fp-note">${this.full ? "<b>Full version, this Mac only:</b> exact spots shown."
+        : "Exact find spots are moved up to 1 km to keep them private."} Public records of what people saw. A record says nothing about eating.</p>`;
     const from = this.panel.querySelector<HTMLInputElement>(".fp-from")!;
     const to = this.panel.querySelector<HTMLInputElement>(".fp-to")!;
     const onRange = (e: Event) => {
@@ -334,6 +339,7 @@ export class PastFinds {
     const httpsPhoto = r.photo && r.photo.url.startsWith("https://") ? r.photo : null;
     const where = r.lq === "exact" ? `Exact spot (within ${km(r.acc_m ?? 0)})`
       : r.lq === "likely" ? "Likely exact spot (the source gave no accuracy, so not proven)"
+      : r.moved ? "Somewhere within 1 km of the dot (moved on purpose to keep the find spot private)"
       : r.lq === "blurred" ? `Blurred on purpose by the source${r.acc_m ? ` (within about ${km(r.acc_m)})` : ""}`
       : r.acc_m ? `${r.lq === "near" ? "Somewhere" : "Rough area: somewhere"} within ${km(r.acc_m)} of the dot (shaded)`
       : "Location accuracy not given";
@@ -341,11 +347,12 @@ export class PastFinds {
       ? "Mushroom (no species name)" : r.name ?? "Not named";
     const date = r.date ? new Date(r.date + (r.date.length === 7 ? "-01" : "")).toLocaleDateString("en-GB",
       r.date.length === 7 ? { month: "long", year: "numeric" } : { day: "numeric", month: "short", year: "numeric" }) : "Date not given";
-    const credit = httpsPhoto ? esc(httpsPhoto.credit ?? `© ${r.observer ?? "unknown"} (${httpsPhoto.licence})`)
+    const credit = r.moved ? `Source: ${esc(r.source)} (${esc(r.licence)}). Link and photo left out to keep the spot private.`
+      : httpsPhoto ? esc(httpsPhoto.credit ?? `© ${r.observer ?? "unknown"} (${httpsPhoto.licence})`)
       : `Record by ${esc(r.observer ?? "unknown")} · ${esc(r.licence)}`;
     const html = `
       ${httpsPhoto ? `<a href="${esc(r.link)}" target="_blank" rel="noopener"><img class="fp-photo" src="${esc(httpsPhoto.url)}" alt="Photo of ${esc(r.name)}" loading="lazy" referrerpolicy="no-referrer"></a>`
-        : `<div class="fp-nophoto">${r.has_photo ? "Photo only at the source (its licence does not allow showing it here)" : "No photo"}</div>`}
+        : `<div class="fp-nophoto">${r.moved ? "No photo here (a photo can lead to the exact spot)" : r.has_photo ? "Photo only at the source (its licence does not allow showing it here)" : "No photo"}</div>`}
       ${r.new ? `<div class="fp-new-tag">New: added from the finds project</div>` : ""}
       <div class="fp-name"><em>${esc(name)}</em>${r.common ? ` <span>(${esc(r.common)})</span>` : ""}</div>
       <div class="fp-meta">${esc(date)} · ${esc(r.kind)}</div>
@@ -355,7 +362,7 @@ export class PastFinds {
       ${r.pchk ? `<div class="fp-meta">Photo checked: a mushroom, species not named</div>` : ""}
       ${r.idc ? `<div class="fp-meta">Name confidence: ${esc(r.idc)}</div>` : ""}
       <div class="fp-credit">${credit}</div>
-      <div class="fp-links"><a href="${esc(r.link)}" target="_blank" rel="noopener">Open the original record (${esc(r.source)}) ↗</a></div>
+      ${r.link ? `<div class="fp-links"><a href="${esc(r.link)}" target="_blank" rel="noopener">Open the original record (${esc(r.source)}) ↗</a></div>` : ""}
       ${list.length > 1 ? `<div class="fp-pager"><button type="button" data-k="${k - 1}" ${k === 0 ? "disabled" : ""} aria-label="Previous record">‹</button>
         <span>${k + 1} of ${list.length} here</span>
         <button type="button" data-k="${k + 1}" ${k === list.length - 1 ? "disabled" : ""} aria-label="Next record">›</button></div>` : ""}`;

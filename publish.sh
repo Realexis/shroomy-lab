@@ -16,6 +16,9 @@ if find "$DIST" -iname "*private*" -o -iname "static_key*" -o -name CNAME | grep
 # Past finds (Job 1) go to the public phone copy only when Real said yes: run with PUBLISH_FINDS=1.
 if [ "${PUBLISH_FINDS:-0}" != "1" ] && [ -e "$DIST/data/finds.json" ]; then
   rm -f "$DIST/data/finds.json" "$DIST/data/lab_year_finds.geojson"; echo "finds left out of the phone copy (PUBLISH_FINDS=1 to include them)"; fi
+# Privacy: no real find spot that could be exact may go online (exact spots are moved up to 1 km by
+# experiments/01-past-finds/make_public_finds.py). Checks every built file; stops the publish on any hit.
+python3 -I "$LAB/experiments/01-past-finds/check_public.py" "$DIST" || { echo "privacy check failed, stopping"; exit 1; }
 
 if [ ! -d "$OUT/.git" ]; then
   if git ls-remote --exit-code --heads "$TARGET" gh-pages >/dev/null 2>&1; then
