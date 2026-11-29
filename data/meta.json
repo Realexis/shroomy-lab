@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-11-27T14:38+00:00",
+ "generated_utc": "2026-11-29T08:36+00:00",
  "weather_run": "2026-11-27",
  "model": "ecmwf_ifs",
  "days": [
@@ -92,16 +92,16 @@
   "soak_mm": 20
  },
  "weights": {
-  "rain_total": 0.2,
-  "rain_pulse": 0.15,
-  "temperature": 0.25,
-  "soil_moisture": 0.15,
-  "season_altitude": 0.15,
-  "shade": 0.1
+  "rain_total": 0.1818,
+  "rain_pulse": 0.1364,
+  "temperature": 0.2273,
+  "soil_moisture": 0.1364,
+  "season_altitude": 0.1364,
+  "shade": 0.1818
  },
- "season_share": 15.0,
+ "season_share": 13.636,
  "water_gate": {
-  "enabled": true,
+  "enabled": false,
   "full_at_mm": 20,
   "days": 30
  },
