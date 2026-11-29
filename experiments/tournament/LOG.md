@@ -136,5 +136,62 @@ Per month and area (exact + candidate):
 **Probably luck / not sure:** the mixed-forest idea came from a report that looked at all finds (2026 too), so its
 2026 score (72%) is not fully clean. Its ramp (0–40% non-pine) is my first guess, not tuned. Ranges are still wide.
 
-**Next (Round 3), because of these lessons:** test whether the winner is real and find its simplest shape (see the
-plan sent to Real; run only after Real says go).
+**Next (Round 3), because of these lessons:** test whether the winner is real and find its simplest shape: mixed
+alone; without temperature; fair weights and fair tree settings; oak vs other broadleaf; 50 m trees; + soil, shade,
+cold band, valleys. Real said go (29 Nov).
+
+---
+
+## Round 3 (29 Nov 2026): is the winner real, and what is its simplest shape?
+**Plan:** 11 versions around the Round 2 winner (temperature 0.25 + tree cover 0.25 + mixed 0.15). Two fair picks
+(`tune.py 3`, 2025-and-earlier finds only): weights (best: trees 0.10, mixed 0.40) and the tree / mixed ramps (best:
+tree cover 30–100%, non-pine 10–50%). New layers: oak share, other-broadleaf share, and the tree layers read from the
+**50 m** tree map (weather stays 250 m; a circle takes its best 50 m cell).
+
+**Results** (exact + candidate by month unless said)
+
+| version | exact | e + c | 2-week | vs tuned | same height | same area | 2026 held out | folds year / area | label |
+|---|---|---|---|---|---|---|---|---|---|
+| **Winner, weights picked fairly** (mixed 0.40, trees 0.10) | **70%** | **70%** | **70%** | **+11 (+4..+18)** | 63% | 68% | **78%** | **5/5 · 4/5** | clearly better |
+| Winner, tree settings picked fairly | 67% | 69% | 68% | +9 (+3..+16) | **67%** | **70%** | 73% | 5/5 · 3/5 | clearly better |
+| Winner with the fair cold band | 67% | 68% | 66% | +9 | 64% | 68% | 69% | 4/5 · 3/5 | clearly better |
+| Winner with trees at 50 m | 68% | 67% | 67% | +8 | 64% | 67% | 70% | 4/5 · 4/5 | clearly better |
+| Winner + soil / + valleys | 65–66% | 67% | 67% | +8 | 65% | 67–68% | 71–72% | 4/5 · 3–4/5 | clearly better |
+| *Round 2 winner (temp + trees + mixed)* | 65% | 67% | 67% | +8 | 65% | 67% | 72% | 4/5 · 3/5 | clearly better |
+| Winner + shade | 64% | 66% | 66% | +7 | 64% | 67% | 72% | 4/5 · 3/5 | clearly better |
+| Temperature + trees + OTHER broadleaf | 63% | 66% | 66% | +7 | 65% | 67% | 72% | 4/5 · 4/5 | clearly better |
+| Trees + mixed (no temperature) | 62% | 66% | 65% | +7 (−1..+15) | 63% | 65% | 73% | 4/5 · 3/5 | maybe (luck?) |
+| Temperature + trees + OAK | 64% | 65% | 65% | +6 | 63% | 65% | 68% | 4/5 · 3/5 | clearly better (just) |
+| Only mixed forest | 67% | 65% | 64% | +6 (−4..+15) | 59% | 62% | 77% | 4/5 · 4/5 | maybe (luck?) |
+| **Tuned (reference)** | 58% | 59% | 61% | – | 55% | 59% | 66% | – | – |
+
+Per month and area (exact + candidate):
+
+| version | Dec | Jan | Feb | Mar | Apr | Oct | Nov | High Troodos | Paphos forest | Akamas | Limassol hills | East | top 10% |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tuned | 52 | 45 | 64 | 70 | 62 | 79 | 72 | 69 | 78 | 45 | 36 | 37 | 18% |
+| Round 2 winner | 60 | 59 | 67 | 59 | 78 | 81 | 78 | 81 | 80 | 34 | 36 | 51 | 31% |
+| **winner, fair weights** | **66** | **62** | 62 | 71 | 72 | 87 | 83 | 79 | 66 | **62** | **47** | **65** | 22% |
+| only mixed forest | 60 | 64 | 53 | 69 | 59 | 79 | 76 | 69 | 49 | **79** | 56 | 65 | 20% |
+| finds (e + c) | 24 | 22 | 11 | 7 | 8 | 7 | 17 | 51 | 16 | 8 | 8 | 21 | |
+
+**Lessons**
+1. **Mixed forest is the strongest single layer.** "How much of the canopy is NOT pine" alone scores 65% (exact 67%),
+   and it is the first layer that works in the **low areas** where everything else failed (Akamas 79%, East 65%).
+2. **The fair pick leans on mixed forest.** With weights picked on 2025-and-earlier finds only (mixed 0.40, tree cover
+   0.10, temperature 0.25): **70% (+11, range +4..+18)**, every month 62% or more, it beats tuned in **all 5 years** and
+   **4 of 5 areas**, and it is the first version that is **not a coin toss in the low areas** (Akamas 62%, East 65%).
+3. **Temperature now adds little.** Trees + mixed without temperature: 66% vs 67% with it. Temperature's job was mostly
+   "the right height", and the forest layers now carry most of that.
+4. **It is "not pine", not one tree.** Oak (65%) and other broadleaf (66%) each work about as well as all non-pine
+   together. 50 m trees, soil, shade, valleys and a colder band add **nothing** (±1): simpler wins.
+5. **Tree cover vs mixed pull in different places:** tree cover favours High Troodos and Paphos forest (dense pine);
+   mixed favours the low areas. Together they cover more of the island.
+
+**Probably luck / not sure:** both fair picks stopped at the **edge of their grids** (mixed weight 0.40 = the largest
+tried; tree cover 30–100% = the strictest), so the best may lie further out. The mixed idea was first seen on all
+finds (2026 too). 2026: 78% vs 66% for tuned, but the range is −5..+30 (20 finds); on the **9 exact 2026 finds** tuned
+is actually a bit higher (80% vs 75%). **Mixed forest might also be where people walk** (shady stream paths): not tested yet.
+
+**Next (Round 4), because of these lessons:** widen the fair grid, try the simplest shapes, test the walker
+explanation, look at which pine (see the plan sent to Real; run only after Real says go). Then the final.

@@ -52,7 +52,9 @@ DEFAULT = dict(
     gate=False,                   # live's water gate (multiplies the score)
     tree_cover=[0.10, 0.60],      # extra layer (only used if it has a weight): 250 m tree cover ramp
     mixed=[0.0, 0.4],             # extra layer: share of NON-pine trees in the canopy, ramp
-    rain_rule=[14, 22, 75],       # extra layer: days since the season's first soaking rain: 0 before 14, full 22-75
+    rain_rule=[14, 22, 75],
+    oak=[0.0, 0.3], other=[0.0, 0.3],    # Round 3: oak / other-broadleaf share of the canopy, ramp
+    res50=False,                  # Round 3: tree layers from the 50 m tree map (weather stays 250 m)       # extra layer: days since the season's first soaking rain: 0 before 14, full 22-75
     season_table=None,            # optional other season x altitude table
     mult={},                      # layers that MULTIPLY the score: {layer: floor}; score x (floor + (1-floor) x f)
 )
@@ -223,6 +225,9 @@ def L_static(name, z=None, f=None):
     elif name == "mixed":
         tc = zz["tm_pine"] + zz["tm_oak"] + zz["tm_other"]
         v = F.ramp(np.where(tc > 0, (zz["tm_oak"] + zz["tm_other"]) / np.maximum(tc, 1e-9), 0), z, f)
+    elif name in ("oak", "other"):           # Round 3: share of the canopy that is oak / other broadleaf
+        tc = zz["tm_pine"] + zz["tm_oak"] + zz["tm_other"]
+        v = F.ramp(np.where(tc > 0, zz[f"tm_{name}"] / np.maximum(tc, 1e-9), 0), z, f)
     elif name in ("facing", "valley", "low_sun"): v = zz[name]
     elif name == "altitude": v = F.ramp(zz["elev"], z, f)
     elif name == "flat": v = np.zeros(CUBE.n)
@@ -238,7 +243,7 @@ def layer(name, s):
     if name == "soil_moisture": return L_soil(*s["soil"])
     if name == "season_altitude": return L_season(json.dumps(s["season_table"]) if s["season_table"] else "")
     if name == "rain_rule": return L_rain_rule(*s["rain_rule"])
-    if name in ("tree_cover", "mixed", "altitude"): return L_static(name, *s[name] if name in s else (None, None))
+    if name in ("tree_cover", "mixed", "altitude", "oak", "other"): return L_static(name, *s[name] if name in s else (None, None))
     return L_static(name)
 
 
@@ -258,8 +263,33 @@ def daily(spec):
     return out
 
 
+TREE_LAYERS = ("tree_cover", "mixed", "oak", "other")
+
+
+def static50(spec, tm):
+    """the tree layers' part of the score (0..100 scale, already weighted) for 50 m cells; tm = their tree values"""
+    s = full(spec); ws = {k: v for k, v in s["weights"].items() if v}; tot = sum(ws.values())
+    tc = tm["pine"] + tm["oak"] + tm["other"]
+    sh = {k: np.where(tc > 0, tm[k] / np.maximum(tc, 1e-9), 0) for k in ("oak", "other")}
+    f = {"tree_cover": lambda: F.ramp(tm["tree_cover"], *s["tree_cover"]),
+         "mixed": lambda: F.ramp(sh["oak"] + sh["other"], *s["mixed"]),
+         "oak": lambda: F.ramp(sh["oak"], *s["oak"]), "other": lambda: F.ramp(sh["other"], *s["other"])}
+    out = np.zeros_like(tm["tree_cover"])
+    for k in TREE_LAYERS:
+        if k in ws: out = out + 100 * ws[k] / tot * f[k]()
+    return out
+
+
 def maps(spec):
-    d = daily(spec)
+    s = full(spec)
+    if s["res50"]:                     # 250 m maps WITHOUT the tree layers (their weight still counts in the total)
+        ws = dict(s["weights"]); tot = sum(v for v in ws.values() if v)
+        rest = {k: (0.0 if k in TREE_LAYERS else v) for k, v in ws.items()}
+        rt = sum(v for v in rest.values() if v)
+        spec = {**s, "weights": rest, "res50": False}
+        scale = rt / tot
+    else: scale = 1.0
+    d = daily(spec) * scale
     mi = np.array([MONTHS.index(m) for m in CUBE.month])
     wi = np.minimum(CUBE.doy // 14, 25)
     M = np.stack([d[:, mi == g].mean(axis=1) for g in range(12)])
@@ -316,6 +346,39 @@ class Test:
         v = CUBE.z[what][g if g in circ else circ[0]]
         return int(v) if what == "band" else float(v)
 
+    def cells50(self, xs, ys):
+        """50 m cells inside each 25 m circle whose 250 m square is 2018 forest: (parent index, row50, col50), 6 per circle"""
+        P, RR, CC = [], [], []
+        for x, y in zip(xs, ys):
+            r0, c0 = int((Y0 - y) // 50), int((x - X0) // 50)
+            cs = []
+            for r in range(r0 - 1, r0 + 2):
+                for c in range(c0 - 1, c0 + 2):
+                    cx0, cx1, cy1, cy0 = X0 + c * 50, X0 + (c + 1) * 50, Y0 - r * 50, Y0 - (r + 1) * 50
+                    dx = max(cx0 - x, 0, x - cx1); dy = max(cy0 - y, 0, y - cy1)
+                    if dx * dx + dy * dy < R * R and self.fm[r // 5, c // 5]: cs.append((int(self.grid[r // 5, c // 5]), r, c))
+            if not cs:                                          # (the circle only grazes forest): its forest squares' centres
+                cs = [(g, int(CUBE.z["rows"][g]) * 5 + 2, int(CUBE.z["cols"][g]) * 5 + 2) for g in self.circle(x, y)]
+            cs = (cs * 6)[:6]
+            P.append([a for a, _, _ in cs]); RR.append([b for _, b, _ in cs]); CC.append([c for _, _, c in cs])
+        return np.array(P), np.array(RR), np.array(CC)
+
+    @lru_cache(None)
+    def trees50(self):
+        """tree values at the 50 m cells of the random circles and of every find set (read once)"""
+        import rasterio
+        rand = json.loads((LAB / "experiments/typical-forest/results/random_circles.json").read_text())["2018"]
+        keep = [i for i, c in enumerate(rand["circ"]) if c]
+        out = {"rand": self.cells50([rand["x"][i] for i in keep], [rand["y"][i] for i in keep])}
+        for k, Fs in self.sets.items(): out[k] = self.cells50(Fs["x"], Fs["y"])
+        with rasterio.open(LAB / "experiments/tree-mix/results/treemix_50m.tif") as src:
+            band = {d: i + 1 for i, d in enumerate(src.descriptions)}
+            for b in ("tree_cover", "pine", "oak", "other"):
+                a = np.nan_to_num(src.read(band[b]))
+                for k in [k for k in out if "|" not in k]:
+                    out[k + "|" + b] = a[out[k][1], out[k][2]]
+        return out
+
     @staticmethod
     def _pad(circs):
         return np.array([(c * 4)[:4] for c in circs])            # repeat squares so max() over 4 is the same
@@ -345,11 +408,16 @@ class Test:
         return F_
 
     # ------------------------------------------------------------ one version, one tier, one grouping
-    def wins(self, M, Fs, g):
+    def wins(self, M, Fs, g, s50=None):
         """per find: win vs all random circles; vs random circles at the same altitude band; at the same height
         (+-150 m); in the same area (nearest landmark). The last two came in Round 2 (lesson 5 of Round 1)."""
-        RB = M[:, self.rc].max(axis=2)                     # groups x random circles
-        fv = M[Fs[g][:, None], Fs["circ"]].max(axis=1)     # each find in its own group
+        if s50 is None:
+            RB = M[:, self.rc].max(axis=2)                     # groups x random circles
+            fv = M[Fs[g][:, None], Fs["circ"]].max(axis=1)     # each find in its own group
+        else:                                                  # 50 m: weather of the parent square + trees of the cell
+            (rP, rS), (fP, fS) = s50
+            RB = (M[:, rP] + rS[None]).max(axis=2)
+            fv = (M[Fs[g][:, None], fP] + fS).max(axis=1)
         out = {k: np.empty(Fs["n"]) for k in ("all", "band", "height", "area")}
         for i in range(Fs["n"]):
             pool = RB[Fs[g][i]]
@@ -377,7 +445,12 @@ def evaluate(spec, ref_wins=None):
     for tier, Fs in TEST.sets.items():
         for g in ("month", "window"):
             M = mp[g]
-            ww = TEST.wins(M, Fs, g)
+            s50 = None
+            if full(spec)["res50"]:
+                t5 = TEST.trees50()
+                val = lambda k: static50(spec, {b: t5[f"{k}|{b}"] for b in ("tree_cover", "pine", "oak", "other")})
+                s50 = ((t5["rand"][0], val("rand")), (t5[tier][0], val(tier)))
+            ww = TEST.wins(M, Fs, g, s50)
             w, wa = ww["all"], ww["band"]
             ok = Fs[f"ok_{g}"]
             key = f"{tier}|{g}"

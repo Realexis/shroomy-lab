@@ -30,5 +30,21 @@ def main():
     (H.RES / "tune_r2.json").write_text(json.dumps(out, indent=1))
 
 
+WIN = dict(temperature=0.25, tree_cover=0.25, mixed=0.15)          # Round 2 winner
+
+
+def round3():
+    """Round 3: the winner's weights, then its tree / mixed ramps, picked on 2025-and-earlier finds only."""
+    H.setup()
+    ws = sorted(((train_score({"weights": dict(temperature=0.25, tree_cover=t, mixed=m)}), [t, m])
+                 for t, m in product((0.1, 0.25, 0.4, 0.6), (0.05, 0.15, 0.25, 0.4))), reverse=True)
+    print("weights (trees, mixed) with temperature 0.25, best 5:", [(round(a * 100, 1), b) for a, b in ws[:5]],
+          " winner as is:", round(train_score({"weights": WIN}) * 100, 1))
+    rs = sorted(((train_score({"weights": WIN, "tree_cover": t, "mixed": m}), [t, m])
+                 for t, m in product(([0, 0.4], [0.1, 0.6], [0.2, 0.8], [0.3, 1.0]), ([0, 0.2], [0, 0.4], [0, 0.6], [0.1, 0.5]))), reverse=True)
+    print("ramps (tree cover, mixed), best 5:", [(round(a * 100, 1), b) for a, b in rs[:5]])
+    (H.RES / "tune_r3.json").write_text(json.dumps(dict(weights=ws[:8], ramps=rs[:8]), indent=1))
+
+
 if __name__ == "__main__":
-    main()
+    round3() if sys.argv[1:] == ["3"] else main()
