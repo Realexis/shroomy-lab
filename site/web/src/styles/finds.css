@@ -138,3 +138,16 @@
 /* LAB ONLY (Real, 29 Nov: "hide this for now"): the start panel (Today, Weather replay, Mushroom cards, tips)
    is hidden; a tapped square's card still shows. Delete this rule to bring it back. */
 .sheet[data-view="start"] { display: none; }
+/* LAB ONLY: Past finds, how exact each location is (merge_finds_project.py "lq") and the extra filters */
+.fp-locs .k { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: none; }
+.fp-locs .k.exact { background: #d6336c; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px var(--line); }
+.fp-locs .k.likely { background: rgba(214, 51, 108, 0.6); box-shadow: 0 0 0 1px #fff; }
+.fp-locs .k.near { background: rgba(214, 51, 108, 0.15); border: 2px solid #d6336c; }
+.fp-locs .k.rough { background: rgba(214, 51, 108, 0.06); border: 1.2px solid rgba(214, 51, 108, 0.6); }
+.fp-locs .k.blurred { background: #fff; border: 2px solid #d6336c; }
+.fp-more { margin-top: 2px; }
+.fp-more summary { cursor: pointer; font-weight: 700; padding: 4px 0; min-height: 28px; color: var(--ink); }
+.fp-new-tag { display: inline-block; margin-top: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+  background: #fff0f5; color: #a61e4d; border: 1px solid #d6336c; }
+.fp-more .fp-chips { flex-wrap: wrap; overflow-x: visible; }
+@media (min-width: 900px) { .fp-locs { flex-wrap: wrap; overflow-x: visible; } }

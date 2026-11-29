@@ -188,3 +188,13 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
   - **Saprotrophs** (lab's on-wood + ground-decomposer lists, + unnamed ones the photo check saw on wood): 90 of 158 2026 finds. Out of tree-mushroom tests (they already were); own side line; brown in the viewer.
   - **Cold check** (`access.py`): finds hug roads/paths (median 22 m), but matching on access changes nothing; matching on **altitude** drops every version to a coin toss. High Troodos = 3.8% of forest, 24% of iNaturalist forest outings, 20% of 2026 tree-mushroom finds → cold preference most likely follows walkers.
   - **Local rain data** (search only, nothing downloaded or paid): best = DoM final daily gauge PDFs (~15 Troodos gauges, 2023–now, no reuse terms stated → ask DoM first), Open-Meteo ICON-EU 7 km (CC BY, from Nov 2022), CHIRPS v3 5 km (CC BY). Table in the report.
+
+---
+
+## 2026-11-29 — Past finds: Cyprus Mushroom Finds project merged in (lab map only)
+- `experiments/01-past-finds/merge_finds_project.py` (run after `enrich_finds.py`) adds the finds project's records to the map file `site/web/public/data/finds.json` (git-ignored). The lab's own `data/finds/finds.json` and the back-tests are unchanged.
+- **+326 new records** (2,356 → 2,682): museum specimens without GPS 168, GenBank DNA 101, papers 42, Mushroom Observer 8, iNaturalist 4, Wikimedia Commons 3. Locations: within 5 km (named village) 244, rough area 78, likely exact 3, exact 1. Mostly 1970–2019.
+- **New photos: 15** (reuse licence, credited, linked from the source, not copied). 71 more photos are link only.
+- **Better labels on lab records:** 169 "likely exact" (no accuracy value, own point), 46 "Not named" → photo-checked mushrooms.
+- Map: dots show how exact the place is (solid = exact, paler = likely exact, ring = within 5 km, faint ring = rough area, white ring = blurred); tapping a ring shades the area. New filters: location chips; under "More filters": photo records vs museum/DNA/papers, with trees / on wood or dead matter / not sorted (`sim.py` `growth_group()`), "Only new".
+- Not on the phone copy yet: needs Real's OK (`PUBLISH_FINDS=1 bash publish.sh`).

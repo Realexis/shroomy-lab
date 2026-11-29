@@ -62,6 +62,7 @@ def main():
     json.dump(dict(fetched=d["fetched"], records=[{k: r[k] for k in keep} for r in recs]),
               open(web, "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"✓ {len(recs)} records with group + district -> {web.relative_to(LAB)} ({web.stat().st_size // 1024} kB)")
+    print("  next: merge_finds_project.py adds the Cyprus Mushroom Finds project's records to this map file")
 
 
 if __name__ == "__main__":
