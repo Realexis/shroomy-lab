@@ -237,3 +237,8 @@ The R&D copy of ShroomyMap (a map of mushroom growing **conditions**, not of whe
 - **OURS 15% tree cover (any trees) wins the head-to-head by about +7 for every recipe** (🥈 66% vs 59%, forest × weather 65% vs 58%). 2026 +21 (real), 2025-and-earlier +2 (luck). Gain mostly Akamas and west; Limassol hills −11.
 - **The recipe does not change** (WHERE top 3, WHEN first-rain winner, forest × weather 0.5). "No orchards" loses the gain; OLD + OURS together = a tie.
 - Recommendation: switch staging to OURS 15% after a look at the new squares; re-run with the multi-year tree map. **Decision: Real's.**
+
+## 2026-11-30 — Re-score check on the bigger finds database → `reports/RESCORE-REPORT.md`
+- Every version of both tournaments, settings frozen, on ours15. Precise: no new GPS finds (480 = the same 440 + 40 "any mushroom"). Rough: 1,208 village / area records (1,021 new). WHEN: 367 busy spots (280).
+- **The leaderboard holds** (rank agreement 0.97–0.99). Not Calabrian / black pine / forest × weather / mixed forest on top; on the 1,021 never-seen village records 72–74% (tuned 60%). Only flip: WHEN new-only (39 spots) "frost-free" first: luck.
+- For later: 2007–2021 weather (Open-Meteo archive, ERA5) would add ~1,548 dated village records to WHEN: ~16,000–24,000 call units, 4–6 days at the lab's caps, ~360 MB cache, 3 MB packed.
