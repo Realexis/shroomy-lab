@@ -99,7 +99,7 @@ def main():
         if is_new: rec["new"] = True
         note = plain_note(extra.get("location_note") or "")
         if note and rec["lq"] != "exact": rec["note"] = note
-        for key, src in (("place", "place_as_written"), ("idc", "id_confidence"), ("alt", "altitude_m"), ("pg", "paper_page"),
+        for key, src in (("place", "place_as_written"), ("idc", "id_confidence"), ("alt", "altitude_m"), ("pg", "paper_page"), ("season", "season"),
                          ("hab", "habitat_note")):
             if extra.get(src): rec[key] = extra[src]
         if extra.get("host_plants"): rec["hosts"] = "; ".join(extra["host_plants"])

@@ -21,7 +21,7 @@ interface Rec {
   source: string; link: string | null; observer: string | null; licence: string;
   photo: { url: string; licence: string; credit: string | null } | null; has_photo: boolean; district: string | null;
   lq: Loc | "none"; sg: Src; grow: Grow; new?: boolean; note?: string; place?: string; idc?: string; pchk?: boolean;
-  hosts?: string; alt?: number; pg?: string; hab?: string;
+  hosts?: string; alt?: number; pg?: string; hab?: string; season?: string;
   moved?: boolean;   // public copy only: a spot that could be exact, moved up to 1 km (make_public_finds.py)
 }
 
@@ -262,7 +262,7 @@ export class PastFinds {
       <p class="fp-meta">The source gives no usable place: none at all, a name we could not find, or a name several villages share.
         Species and date still count for the season. Nothing is placed by guessing.</p>
       <div class="fu-list">${groups.map(([place, list]) => `<details><summary><b>${esc(place)}</b> · ${list.length}</summary><ul>
-        ${list.sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).map((r) => `<li><em>${esc(r.name ?? "Not named")}</em> · ${esc(fmtDate(r.date))}
+        ${list.sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).map((r) => `<li><em>${esc(r.name ?? "Not named")}</em> · ${r.date || !r.season ? esc(fmtDate(r.date)) : esc(r.season)}
           · ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.source.split(" · ")[0])}</a>` : esc(r.source.split(" · ")[0])}${r.pg ? `, p. ${esc(r.pg)}` : ""}</li>`).join("")}
       </ul></details>`).join("")}</div>`;
     this.card.hidden = false;
@@ -457,7 +457,7 @@ export class PastFinds {
         : `<div class="fp-nophoto">${r.moved ? "No photo here (a photo can lead to the exact spot)" : r.has_photo ? "Photo only at the source (its licence does not allow showing it here)" : "No photo"}</div>`}
       ${r.new ? `<div class="fp-new-tag">New: added from the finds project</div>` : ""}
       <div class="fp-name"><em>${esc(name)}</em>${r.common ? ` <span>(${esc(r.common)})</span>` : ""}</div>
-      <div class="fp-meta">${esc(fmtDate(r.date))} · ${esc(r.kind)}</div>
+      <div class="fp-meta">${r.date || !r.season ? esc(fmtDate(r.date)) : `Season only: ${esc(r.season)} (no year given)`} · ${esc(r.kind)}</div>
       <div class="fp-meta">${esc(where)}${r.district ? ` · ${esc(r.district)}` : ""}</div>
       ${r.place ? `<div class="fp-meta">Place as written: “${esc(r.place)}”${r.alt ? `, about ${esc(r.alt)} m up` : ""}</div>` : ""}
       ${r.note ? `<div class="fp-meta">${esc(r.note[0].toUpperCase() + r.note.slice(1))}</div>` : ""}
