@@ -9,6 +9,8 @@ site/web/public/data/finds.json (spots that could be exact moved up to 1 km). Bo
 copy reaches the phone copy only with PUBLISH_FINDS=1 in publish.sh, after Real's OK.
 
 What it adds
+  - (30 Nov 2026) reads the project's main table data/main.json when it exists: + 1,581 records from research papers,
+    + records with no point (listed apart under "unplaced", never placed on the map).
   - New records (ids the lab does not have): museum specimens without GPS, GenBank DNA records, papers,
     Mushroom Observer, Wikimedia Commons, a few new iNaturalist records. Most have a village-level or
     rough point set by the finds project's place-name rules (never invented: see its NOTES.md, step 2).
@@ -40,27 +42,30 @@ from sim import growth_group  # noqa: E402  (the lab's own tree-mushroom / sapro
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_public_finds  # noqa: E402
 
-NEAR_M = 5000
 KEEP = ["id", "name", "common", "date", "year", "month", "lat", "lon", "acc_m", "loc", "group", "kind",
         "source", "link", "observer", "licence", "photo", "has_photo", "district"]
 FINE = {"genus", "subgenus", "section", "species", "subspecies", "variety", "form", "complex", "hybrid"}
 GROW = {"tree mushroom": "tree", "saprotroph": "sapro", "not sorted": "unsorted"}
+# The finds project's precision tag -> the map's location group ("lq")
+LQ = {"exact": "exact", "likely_exact": "likely", "~1 km": "km1", "village": "village", "area": "area", "none": "none"}
+SG = {"inaturalist": "inat", "gbif": "gbif", "genbank": "genbank", "papers": "paper", "mushroomobserver": "other", "wikimedia": "other"}
 
 
-def location(r, extra):
+def lab_location(r):
+    """The lab's own records (lichens and other fungi too): the same groups, from the source's accuracy."""
     if r["loc"] == "obscured": return "blurred"
     if r["loc"] == "good": return "exact"
-    if extra.get("where_set") == "candidate": return "likely"
-    if r["acc_m"] is not None and r["acc_m"] <= NEAR_M: return "near"
-    return "rough"
+    a = r["acc_m"]
+    return "area" if a is None else "km1" if a <= 1000 else "village" if a <= 5000 else "area"
 
 
 def plain_note(note):
     """The finds project's location note in plain words; None when the card already says the same."""
-    m = re.match(r".+? -> GeoNames '(.+?)'", note)
-    if m: return f"Dot = the named place ({m.group(1)}), not the exact spot"
+    m = re.match(r".+? -> GeoNames '(.+?)'(.*)", note)
+    if m: return f"Dot = the named place ({m.group(1)}), not the exact spot" + (" (picked by the height the paper gives)" if "height" in m.group(2) else "")
     if "share exactly this point" in note: return "Several records share this exact point: it may be one pin for a whole outing"
-    if note.startswith(("only a region", "site gives only")): return note
+    if "collecting site coordinates" in note: return "Dot = the collecting site given in the paper; the spot is somewhere at that site"
+    if note.startswith(("only a region", "only the", "site gives only")): return note
     return None                      # accuracy / blurred / likely-exact notes: the card's location line says it
 
 
@@ -71,41 +76,46 @@ def genus(r):
 
 def main():
     lab = json.load(open(LAB / "data/finds/finds.json"))
-    proj = json.load(open(PROJECT / "data/finds.json"))["records"]
+    main_f = PROJECT / "data/main.json"                      # the finds project's main table (30 Nov 2026), else its 29 Nov build
+    proj = json.load(open(main_f if main_f.exists() else PROJECT / "data/finds.json"))["records"]
     by_id = {r["id"]: r for r in proj}
     lab_ids = {r["id"] for r in lab["records"]}
 
-    out, log = [], Counter()
+    out, unplaced, log = [], [], Counter()
     for r in lab["records"] + [p for p in proj if p["id"] not in lab_ids]:
         extra = by_id.get(r["id"], {})
         is_new = r["id"] not in lab_ids
-        rec = {k: r[k] for k in KEEP}
-        if rec["lat"] is None or rec["lon"] is None: log["skipped: no point"] += 1; continue
+        rec = {k: r.get(k) for k in KEEP}
         if extra.get("test_group") == "any mushroom" and rec["group"] != "mushroom":
             rec["group"] = "mushroom"; log["relabelled: photo-checked mushroom"] += 1
         sub = extra.get("substrate") if extra.get("substrate") in ("wood", "ground") else None
-        g = genus(r)
-        rec["lq"] = location(r, extra)
+        if "precision" in extra:
+            rec["lq"] = "blurred" if extra["precision"] == "area" and r.get("obscured") else LQ[extra["precision"]]
+        else:
+            rec["lq"] = "likely" if extra.get("where_set") == "candidate" else lab_location(r)
         rec["kg"] = "photo" if r["kind"] in ("photo observation", "observation") else "specimen"
-        rec["grow"] = GROW[growth_group(g, sub)] if rec["group"] == "mushroom" else "unsorted"
+        rec["sg"] = SG.get(extra.get("source_tag") or ("inaturalist" if r["id"].startswith("inat:") else "gbif"), "other")
+        rec["grow"] = (GROW.get(extra["growth"]) if extra.get("growth") else GROW[growth_group(genus(r), sub)]) if rec["group"] == "mushroom" else "unsorted"
         if is_new: rec["new"] = True
         note = plain_note(extra.get("location_note") or "")
         if note and rec["lq"] != "exact": rec["note"] = note
-        for key, src in (("place", "place_as_written"), ("idc", "id_confidence")):
+        for key, src in (("place", "place_as_written"), ("idc", "id_confidence"), ("alt", "altitude_m"), ("pg", "paper_page"),
+                         ("hab", "habitat_note")):
             if extra.get(src): rec[key] = extra[src]
+        if extra.get("host_plants"): rec["hosts"] = "; ".join(extra["host_plants"])
         if extra.get("test_group") == "any mushroom": rec["pchk"] = True
+        if rec["lat"] is None or rec["lon"] is None:
+            unplaced.append(rec); log["no point (listed apart)"] += 1; continue
         log[f"{'new' if is_new else 'lab'} · {rec['lq']}"] += 1
-        if is_new and rec["photo"]: log["new · reusable photo"] += 1
-        if is_new and rec["has_photo"] and not rec["photo"]: log["new · photo at source only"] += 1
         out.append(rec)
 
     web = make_public_finds.FULL
     web.parent.mkdir(parents=True, exist_ok=True)
-    json.dump(dict(fetched=lab["fetched"], privacy="FULL: exact find spots, local only", records=out),
+    json.dump(dict(fetched=lab["fetched"], privacy="FULL: exact find spots, local only", records=out, unplaced=unplaced),
               open(web, "w"), ensure_ascii=False, separators=(",", ":"))
     for k, v in sorted(log.items()): print(f"  {k}: {v}")
-    print(f"  grows: {dict(Counter(o['grow'] for o in out if o['group'] == 'mushroom'))}")
-    print(f"✓ {len(out)} records -> {web.relative_to(LAB)} ({web.stat().st_size // 1024} kB, local only)")
+    print(f"  sources: {dict(Counter(o['sg'] for o in out + unplaced))}")
+    print(f"✓ {len(out)} records on the map + {len(unplaced)} with no point -> {web.relative_to(LAB)} ({web.stat().st_size // 1024} kB, local only)")
     make_public_finds.main()
 
 

@@ -142,8 +142,9 @@
 .fp-locs .k { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: none; }
 .fp-locs .k.exact { background: #d6336c; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px var(--line); }
 .fp-locs .k.likely { background: rgba(214, 51, 108, 0.6); box-shadow: 0 0 0 1px #fff; }
-.fp-locs .k.near { background: rgba(214, 51, 108, 0.15); border: 2px solid #d6336c; }
-.fp-locs .k.rough { background: rgba(214, 51, 108, 0.06); border: 1.2px solid rgba(214, 51, 108, 0.6); }
+.fp-locs .k.km1 { background: rgba(214, 51, 108, 0.25); border: 2.5px solid #d6336c; }
+.fp-locs .k.village { background: rgba(214, 51, 108, 0.15); border: 2px solid #d6336c; }
+.fp-locs .k.area { background: rgba(214, 51, 108, 0.06); border: 1.2px solid rgba(214, 51, 108, 0.6); }
 .fp-locs .k.blurred { background: #fff; border: 2px solid #d6336c; }
 .fp-more { margin-top: 2px; }
 .fp-more summary { cursor: pointer; font-weight: 700; padding: 4px 0; min-height: 28px; color: var(--ink); }
@@ -156,3 +157,29 @@
 .finds-panel.dragging { box-shadow: 0 8px 24px rgba(0,0,0,.3); }
 .finds-panel.dragging .fp-head { cursor: grabbing; }
 .fp-grip { color: var(--ink-soft); font-size: 1.1rem; line-height: 1; margin-right: -2px; }
+/* LAB ONLY: Past finds, sources, "What we're collecting" summary and the list of finds with no place */
+.fp-srcs .sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.src-inat { background: #2b8a3e; } .src-gbif { background: #e8590c; } .src-genbank { background: #7048e8; }
+.src-paper { background: #1971c2; } .src-other { background: #868e96; }
+.fp-sum { margin-top: 2px; }
+.fp-sum summary { cursor: pointer; font-weight: 700; padding: 4px 0; min-height: 28px; }
+.fp-sum-body { max-height: 260px; overflow-y: auto; padding-right: 2px; }
+.fs-title { font-weight: 700; margin: 6px 0 2px; color: var(--ink-soft); font-size: 0.8rem; text-transform: uppercase; letter-spacing: .03em; }
+.fs-row { display: grid; grid-template-columns: 9.5em 1fr 3.5em; align-items: center; gap: 6px; font-size: 0.85rem; }
+.fs-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-bar { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+.fs-bar i { display: block; height: 100%; border-radius: 5px; }
+.fs-bar i[class^="lq-"] { background: #d6336c; }
+.fs-bar i.lq-likely { opacity: .7; } .fs-bar i.lq-km1 { opacity: .55; } .fs-bar i.lq-village { opacity: .4; }
+.fs-bar i.lq-area { opacity: .25; } .fs-bar i.lq-blurred { background: #fff; box-shadow: inset 0 0 0 2px #d6336c; }
+.fs-n { text-align: right; font-variant-numeric: tabular-nums; }
+.fs-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 54px; align-items: end; }
+.fs-months span { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; }
+.fs-months i { display: block; background: #d6336c; border-radius: 3px 3px 0 0; min-height: 1px; }
+.fs-months b { font-size: 0.7rem; font-weight: 600; color: var(--ink-soft); }
+.fs-off { margin-top: 8px; width: 100%; text-align: left; font: inherit; font-weight: 700; color: var(--focus); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; min-height: 40px; }
+.fu-list details { border-top: 1px solid var(--line); padding: 4px 0; }
+.fu-list summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 4px; }
+.fu-list ul { margin: 2px 0 6px; padding-left: 18px; font-size: 0.85rem; }
+.fu-list a { color: var(--focus); }

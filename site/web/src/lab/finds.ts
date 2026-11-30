@@ -1,39 +1,41 @@
-// LAB ONLY (Job 1): "Past finds", public fungi records from iNaturalist and GBIF (data/finds.json,
-// made by experiments/01-past-finds). A button on the map turns the layer on; a small panel filters
-// by years, months and group, and can play through the years. Tapping a dot shows the record:
-// photo (linked from its original address, never copied, only when its licence allows reuse),
-// name, date, credit line and a link to the original record.
-// Also the "Cyprus Mushroom Finds" project's records (museum specimens, DNA records, papers...), merged in by
-// experiments/01-past-finds/merge_finds_project.py, with how sure each location is ("lq"):
-// solid dot = exact spot (within 500 m); paler solid = likely exact (no accuracy value, not proven);
-// ring = point within 5 km (e.g. a named village); faint thin ring = rough area; white dot with a ring =
-// blurred on purpose by the source (kept blurred). Tapping a ring also shades the area the find could be in.
+// LAB ONLY (Job 1): "Past finds". Every fungus record the lab holds: its own iNaturalist/GBIF download plus the
+// "Cyprus Mushroom Finds" project's main table (museum specimens, DNA records, research papers...), merged by
+// experiments/01-past-finds/merge_finds_project.py. A button on the map turns the layer on; a panel filters by years,
+// months, group, source and how exact the place is, and can play through the years. A summary box says what is
+// being collected; finds with no usable place are listed apart (never placed on the map).
+// Location groups ("lq"): solid dot = exact spot (within 500 m); paler dot = likely exact (no accuracy value, not
+// proven); rings = within 1 km / near a named village / rough area; white dot with a ring = blurred on purpose
+// (by the source, or moved up to 1 km in the public copy). Finds at the same point are stacked into one mark with a
+// count. Tapping a mark lists its records; for rings it also shades the area the find could be in.
+// Photos: linked from the original address (never copied), only when the licence allows reuse.
 import * as maplibregl from "maplibre-gl";
 import "../styles/finds.css";
 
 type Group = "mushroom" | "lichen" | "other" | "unknown";
+type Loc = "exact" | "likely" | "km1" | "village" | "area" | "blurred";
+type Src = "inat" | "gbif" | "genbank" | "paper" | "other";
+type Grow = "tree" | "sapro" | "unsorted";
 interface Rec {
   id: string; name: string | null; common: string | null; date: string | null; year: number | null; month: number | null;
-  lat: number; lon: number; acc_m: number | null; loc: "good" | "rough" | "obscured"; group: Group; kind: string;
-  source: string; link: string; observer: string | null; licence: string;
-  photo: { url: string; licence: string; credit: string | null } | null; has_photo: boolean; district: string;
-  lq: Loc; kg: Kind; grow: Grow; new?: boolean; note?: string; place?: string; idc?: string; pchk?: boolean;
+  lat: number; lon: number; acc_m: number | null; group: Group; kind: string;
+  source: string; link: string | null; observer: string | null; licence: string;
+  photo: { url: string; licence: string; credit: string | null } | null; has_photo: boolean; district: string | null;
+  lq: Loc | "none"; sg: Src; grow: Grow; new?: boolean; note?: string; place?: string; idc?: string; pchk?: boolean;
+  hosts?: string; alt?: number; pg?: string; hab?: string;
   moved?: boolean;   // public copy only: a spot that could be exact, moved up to 1 km (make_public_finds.py)
 }
-type Loc = "exact" | "likely" | "near" | "rough" | "blurred";
-type Kind = "photo" | "specimen";
-type Grow = "tree" | "sapro" | "unsorted";
 
 const COLOURS: Record<Group, string> = { mushroom: "#d6336c", lichen: "#1c7ed6", other: "#6741d9", unknown: "#868e96" };
 const GROUPS: [Group, string][] = [["mushroom", "Mushrooms"], ["lichen", "Lichens"], ["other", "Other fungi"], ["unknown", "Not named"]];
-const LOCS: [Loc, string][] = [["exact", "Exact spot"], ["likely", "Likely exact"], ["near", "Within 5 km"],
-  ["rough", "Rough area"], ["blurred", "Blurred"]];
-const KINDS: [Kind, string][] = [["photo", "Photo records"], ["specimen", "Museum, DNA, papers"]];
+const LOCS: [Loc, string][] = [["exact", "Exact spot"], ["likely", "Likely exact"], ["km1", "Within 1 km"],
+  ["village", "Near a village"], ["area", "Rough area"], ["blurred", "Blurred"]];
+const LOC_RANK: Record<Loc, number> = { exact: 6, likely: 5, km1: 4, village: 3, blurred: 2, area: 1 };
+const SOURCES: [Src, string][] = [["inat", "iNaturalist photos"], ["gbif", "Museums (GBIF)"], ["genbank", "DNA (GenBank)"],
+  ["paper", "Research papers"], ["other", "Other"]];
 const GROWS: [Grow, string][] = [["tree", "With trees"], ["sapro", "On wood or dead matter"], ["unsorted", "Not sorted"]];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const FIRST_YEAR = 1980;                       // older records (about 30) are kept in the "before" step of the slider
-const LAYER = "finds-dot";
-const AREA = "finds-area";
+const FIRST_YEAR = 1980;                       // older records are kept in the "before" step of the slider
+const LAYER = "finds-dot", COUNT = "finds-count", AREA = "finds-area";
 
 /** A circle of `m` metres around a point, as a polygon (the area a rough find could be in). */
 function circle(lon: number, lat: number, m: number): GeoJSON.Feature {
@@ -45,18 +47,21 @@ function circle(lon: number, lat: number, m: number): GeoJSON.Feature {
   return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [pts] } };
 }
 const km = (m: number) => (m >= 1000 ? `${Math.round(m / 100) / 10} km`.replace(".0 km", " km") : `${Math.round(m)} m`);
-
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmtDate = (d: string | null) => d ? new Date(d + (d.length === 7 ? "-01" : "")).toLocaleDateString("en-GB",
+  d.length === 7 ? { month: "long", year: "numeric" } : { day: "numeric", month: "short", year: "numeric" }) : "Date not given";
 
 export class PastFinds {
   private recs: Rec[] = [];
+  private unplaced: Rec[] = [];                // finds with no usable place: listed, never put on the map
+  private stacks = new Map<string, number[]>(); // point -> indices of the records shown there
   private on = false;
   private from = FIRST_YEAR - 1;               // FIRST_YEAR - 1 means "all years before FIRST_YEAR too"
   private to = new Date().getFullYear();
   private months = new Set<number>();          // empty = all months
-  private groups = new Set<Group>(["mushroom", "lichen", "other", "unknown"]);
+  private groups = new Set<Group>(GROUPS.map(([g]) => g));
   private locs = new Set<Loc>(LOCS.map(([l]) => l));
-  private kinds = new Set<Kind>(KINDS.map(([k]) => k));
+  private srcs = new Set<Src>(SOURCES.map(([s]) => s));
   private grows = new Set<Grow>(GROWS.map(([g]) => g));
   private onlyNew = false;
   private full = false;                        // true = the full file with exact spots (local lab only)
@@ -86,7 +91,7 @@ export class PastFinds {
 
   private setArea(r: Rec | null) {
     const src = this.map.getSource("finds-area") as maplibregl.GeoJSONSource | undefined;
-    const show = r && r.acc_m && (r.lq === "near" || r.lq === "rough" || r.lq === "blurred" || r.moved);
+    const show = r && r.acc_m && r.lq !== "exact" && r.lq !== "likely" && r.lq !== "none";
     src?.setData({ type: "FeatureCollection", features: show ? [circle(r.lon, r.lat, r.acc_m!)] : [] });
   }
 
@@ -101,7 +106,7 @@ export class PastFinds {
         this.btn.className = "ctrl-finds";
         this.btn.innerHTML = `<span class="finds-dot-icon" aria-hidden="true"></span><span>Past finds</span>`;
         this.btn.setAttribute("aria-pressed", "false");
-        this.btn.dataset.tip = "Lab: public fungi records from iNaturalist and GBIF.";
+        this.btn.dataset.tip = "Lab: every fungus record we hold (photos, museums, DNA, research papers).";
         this.btn.addEventListener("click", () => this.toggle());
         div.append(this.btn);
         return div;
@@ -119,6 +124,7 @@ export class PastFinds {
       try {
         const d = await fetch(this.dataUrl, { cache: "no-cache" }).then((r) => r.json());
         this.recs = d.records as Rec[];
+        this.unplaced = (d.unplaced ?? []) as Rec[];
         this.full = String(d.privacy ?? "").startsWith("FULL");
       } catch {
         this.panel.hidden = false;
@@ -132,21 +138,14 @@ export class PastFinds {
     }
     this.panel.hidden = !this.on;
     if (this.on) this.placePanel();
-    for (const id of [LAYER, AREA, AREA + "-line"])
+    for (const id of [LAYER, COUNT, AREA, AREA + "-line"])
       if (this.map.getLayer(id)) this.map.setLayoutProperty(id, "visibility", this.on ? "visible" : "none");
     if (!this.on) { this.stop(); this.closeCard(); }
     document.documentElement.classList.toggle("finds-on", this.on);
   }
 
   private addLayer() {
-    const fc: GeoJSON.FeatureCollection = {
-      type: "FeatureCollection",
-      features: this.recs.map((r, i) => ({
-        type: "Feature", id: i, geometry: { type: "Point", coordinates: [r.lon, r.lat] },
-        properties: { i, g: r.group, lq: r.lq, k: r.kg, gr: r.grow, n: r.new ? 1 : 0, y: r.year ?? 0, m: r.month ?? 0 },
-      })),
-    };
-    this.map.addSource("finds", { type: "geojson", data: fc });
+    this.map.addSource("finds", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const colour: maplibregl.ExpressionSpecification = ["match", ["get", "g"],
       "mushroom", COLOURS.mushroom, "lichen", COLOURS.lichen, "other", COLOURS.other, COLOURS.unknown];
     // The tapped find's possible area (only for rings): shaded circle with a dashed edge, under the dots.
@@ -154,38 +153,35 @@ export class PastFinds {
     this.map.addLayer({ id: AREA, type: "fill", source: "finds-area", paint: { "fill-color": "#d6336c", "fill-opacity": 0.12 } });
     this.map.addLayer({ id: AREA + "-line", type: "line", source: "finds-area",
       paint: { "line-color": "#d6336c", "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0.8 } });
-    const lq = (v: Record<Loc, number>) => ["match", ["get", "lq"], "exact", v.exact, "likely", v.likely, "near", v.near,
-      "rough", v.rough, v.blurred] as unknown as maplibregl.ExpressionSpecification;
+    const lq = (v: Record<Loc, number>) => ["match", ["get", "lq"], "exact", v.exact, "likely", v.likely, "km1", v.km1,
+      "village", v.village, "area", v.area, v.blurred] as unknown as maplibregl.ExpressionSpecification;
+    // Size grows with the number of finds stacked at the point (square root, capped).
+    const size = (base: number) => ["+", base, ["min", 14, ["*", 1.3, ["sqrt", ["-", ["get", "n"], 1]]]]];
     this.map.addLayer({
       id: LAYER, type: "circle", source: "finds",
-      layout: { "circle-sort-key": lq({ exact: 5, likely: 4, near: 3, blurred: 2, rough: 1 }) },
+      layout: { "circle-sort-key": ["get", "rank"] },
       paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4, 12, 6, 15, 8],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, size(4), 12, size(6), 15, size(8)] as unknown as maplibregl.ExpressionSpecification,
         "circle-color": ["case", ["==", ["get", "lq"], "blurred"], "#ffffff", colour],
-        "circle-opacity": lq({ exact: 0.95, likely: 0.6, near: 0.15, rough: 0.06, blurred: 0.85 }),
+        "circle-opacity": lq({ exact: 0.95, likely: 0.6, km1: 0.25, village: 0.15, area: 0.06, blurred: 0.85 }),
         "circle-stroke-color": ["match", ["get", "lq"], ["exact", "likely"], "#ffffff", colour],
-        "circle-stroke-width": lq({ exact: 1.5, likely: 1, near: 2, rough: 1.2, blurred: 2 }),
-        "circle-stroke-opacity": lq({ exact: 1, likely: 1, near: 1, rough: 0.6, blurred: 1 }),
+        "circle-stroke-width": lq({ exact: 1.5, likely: 1, km1: 2.5, village: 2, area: 1.2, blurred: 2 }),
+        "circle-stroke-opacity": lq({ exact: 1, likely: 1, km1: 1, village: 1, area: 0.6, blurred: 1 }),
       },
+    });
+    this.map.addLayer({
+      id: COUNT, type: "symbol", source: "finds", filter: [">", ["get", "n"], 1],
+      layout: { "text-field": ["to-string", ["get", "n"]], "text-font": ["Noto Sans Medium"], "text-size": 11,
+        "text-allow-overlap": true, "text-ignore-placement": true, "symbol-sort-key": ["get", "rank"] },
+      paint: { "text-color": "#2b2b2b", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
     });
     this.applyFilter();
   }
 
-  private filterExpr(): maplibregl.FilterSpecification {
-    const all: unknown[] = ["all", ["in", ["get", "g"], ["literal", [...this.groups]]],
-      ["in", ["get", "lq"], ["literal", [...this.locs]]], ["in", ["get", "k"], ["literal", [...this.kinds]]],
-      ["in", ["get", "gr"], ["literal", [...this.grows]]]];
-    if (this.onlyNew) all.push(["==", ["get", "n"], 1]);
-    if (this.from >= FIRST_YEAR) all.push([">=", ["get", "y"], this.from]);
-    if (this.to < new Date().getFullYear()) all.push(["<=", ["get", "y"], this.to], [">", ["get", "y"], 0]);
-    if (this.months.size) all.push(["in", ["get", "m"], ["literal", [...this.months]]]);
-    return all as maplibregl.FilterSpecification;
-  }
-
   /** Every filter except the years (the Play button steps through the years itself). */
   private kept(r: Rec) {
-    return this.groups.has(r.group) && this.locs.has(r.lq) && this.kinds.has(r.kg) && this.grows.has(r.grow)
-      && (!this.onlyNew || !!r.new) && (!this.months.size || this.months.has(r.month ?? 0));
+    return this.groups.has(r.group) && this.srcs.has(r.sg) && this.grows.has(r.grow)
+      && (r.lq === "none" || this.locs.has(r.lq)) && (!this.onlyNew || !!r.new) && (!this.months.size || this.months.has(r.month ?? 0));
   }
 
   private shown(r: Rec) {
@@ -195,14 +191,82 @@ export class PastFinds {
     return true;
   }
 
+  /** Rebuild the marks from the records that pass the filters: one mark per point, with how many finds are there. */
   private applyFilter() {
-    if (this.map.getLayer(LAYER)) this.map.setFilter(LAYER, this.filterExpr());
-    const n = this.recs.filter((r) => this.shown(r)).length;
+    this.stacks.clear();
+    const shown: number[] = [];
+    this.recs.forEach((r, i) => {
+      if (!this.shown(r)) return;
+      shown.push(i);
+      const k = `${r.lon.toFixed(5)},${r.lat.toFixed(5)}`;
+      const s = this.stacks.get(k); if (s) s.push(i); else this.stacks.set(k, [i]);
+    });
+    const features: GeoJSON.Feature[] = [];
+    for (const [k, idx] of this.stacks) {
+      const rs = idx.map((i) => this.recs[i]);
+      const best = rs.reduce((a, b) => (LOC_RANK[b.lq as Loc] > LOC_RANK[a.lq as Loc] ? b : a));
+      const g = rs.some((r) => r.group === "mushroom") ? "mushroom" : best.group;
+      features.push({ type: "Feature", geometry: { type: "Point", coordinates: [best.lon, best.lat] },
+        properties: { k, n: rs.length, lq: best.lq, g, rank: LOC_RANK[best.lq as Loc] * 10000 + Math.min(rs.length, 9999) } });
+    }
+    (this.map.getSource("finds") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
     const c = this.panel.querySelector(".fp-count");
-    if (c) c.textContent = `${n.toLocaleString("en")} of ${this.recs.length.toLocaleString("en")} records`;
+    if (c) c.textContent = `${shown.length.toLocaleString("en")} of ${this.recs.length.toLocaleString("en")} on the map`;
     const yl = this.panel.querySelector(".fp-years");
     if (yl) yl.textContent = this.from === this.to ? String(this.from)
       : `${this.from < FIRST_YEAR ? `before ${FIRST_YEAR}` : this.from} – ${this.to}`;
+    this.renderSummary(shown.map((i) => this.recs[i]));
+  }
+
+  /** "What we're collecting": the shown finds by source, by how exact the place is, and by month; plus the unplaced. */
+  private renderSummary(rs: Rec[]) {
+    const box = this.panel.querySelector(".fp-sum-body");
+    if (!box) return;
+    const off = this.unplaced.filter((r) => this.shown(r));
+    const bars = (rows: [string, number, string][]) => {
+      const max = Math.max(1, ...rows.map(([, n]) => n));
+      return rows.map(([label, n, cls]) => `<div class="fs-row"><span class="fs-l">${label}</span>
+        <span class="fs-bar"><i class="${cls}" style="width:${Math.max(n ? 2 : 0, (n / max) * 100)}%"></i></span><span class="fs-n">${n.toLocaleString("en")}</span></div>`).join("");
+    };
+    const count = <T,>(f: (r: Rec) => T, v: T) => rs.filter((r) => f(r) === v).length;
+    const months = MONTHS.map((m, i) => [m, rs.filter((r) => r.month === i + 1).length] as [string, number]);
+    const mMax = Math.max(1, ...months.map(([, n]) => n));
+    box.innerHTML = `
+      <div class="fs-title">Where the records come from</div>
+      ${bars(SOURCES.map(([s, label]) => [label, count((r) => r.sg, s), "src-" + s]))}
+      <div class="fs-title">How exact the place is</div>
+      ${bars(LOCS.filter(([l]) => this.recs.some((r) => r.lq === l)).map(([l, label]) =>
+        [l === "blurred" && !this.full ? "Moved or blurred" : label, count((r) => r.lq, l), "lq-" + l]))}
+      <div class="fs-title">Month of the find</div>
+      <div class="fs-months">${months.map(([m, n]) => `<span title="${m}: ${n}"><i style="height:${(n / mMax) * 100}%"></i><b>${m[0]}</b></span>`).join("")}</div>
+      <button type="button" class="fs-off">${off.length.toLocaleString("en")} more finds have no usable place: see the list ›</button>`;
+    box.querySelector(".fs-off")!.addEventListener("click", () => this.showUnplaced(off));
+  }
+
+  /** The finds with no usable place, grouped by the place name the source wrote. */
+  private showUnplaced(off: Rec[]) {
+    // One group per place, whatever the spelling ("Mésa Potamós" = "Mesa Potamos"); "Cyprus" or "sine loc." = no place.
+    const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const by = new Map<string, [string, Rec[]]>();
+    for (const r of off) {
+      const p = (r.place ?? "").replace(/^cyprus[:,]?\s*/i, "").trim();
+      const none = !p || /^(sine loc|cyprus|no locality|unknown)\b/i.test(p);
+      const label = none ? "No place given (only “Cyprus” or nothing)" : p;
+      const k = none ? "~none" : norm(p);
+      const g = by.get(k); if (g) g[1].push(r); else by.set(k, [label, [r]]);
+    }
+    const groups = [...by.values()].sort((a, b) => b[1].length - a[1].length);
+    this.ring.remove(); this.setArea(null);
+    this.card.innerHTML = `<button type="button" class="fc-close" aria-label="Close the list">×</button>
+      <div class="fp-name">Not on the map: ${off.length.toLocaleString("en")} finds</div>
+      <p class="fp-meta">The source gives no usable place: none at all, a name we could not find, or a name several villages share.
+        Species and date still count for the season. Nothing is placed by guessing.</p>
+      <div class="fu-list">${groups.map(([place, list]) => `<details><summary><b>${esc(place)}</b> · ${list.length}</summary><ul>
+        ${list.sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).map((r) => `<li><em>${esc(r.name ?? "Not named")}</em> · ${esc(fmtDate(r.date))}
+          · ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.source.split(" · ")[0])}</a>` : esc(r.source.split(" · ")[0])}${r.pg ? `, p. ${esc(r.pg)}` : ""}</li>`).join("")}
+      </ul></details>`).join("")}</div>`;
+    this.card.hidden = false;
+    this.card.querySelector(".fc-close")!.addEventListener("click", () => this.closeCard());
   }
 
   /** Drag the panel by its top bar (mouse or finger). Where it was left is remembered on this device. */
@@ -250,6 +314,9 @@ export class PastFinds {
 
   private renderPanel() {
     const nowY = new Date().getFullYear();
+    const chips = <T extends string,>(cls: string, attr: string, items: [T, string][], extra = (_: T) => "") =>
+      `<div class="fp-chips ${cls}" role="group">${items.map(([v, label]) =>
+        `<button type="button" data-${attr}="${v}" aria-pressed="true">${extra(v)}${label}</button>`).join("")}</div>`;
     this.panel.innerHTML = `
       <div class="fp-head" title="Drag to move">
         <span class="fp-grip" aria-hidden="true">⠿</span><strong>Past finds</strong> <span class="fp-count" aria-live="polite"></span>
@@ -264,28 +331,21 @@ export class PastFinds {
         <button type="button" data-m="0" aria-pressed="true">All</button>
         ${MONTHS.map((m, i) => `<button type="button" data-m="${i + 1}" aria-pressed="false">${m}</button>`).join("")}
       </div>
-      <div class="fp-chips fp-groups" role="group" aria-label="Groups">
-        ${GROUPS.map(([g, label]) => `<button type="button" data-g="${g}" aria-pressed="true"><span class="sw" style="background:${COLOURS[g]}"></span>${label}</button>`).join("")}
-      </div>
-      <div class="fp-chips fp-locs" role="group" aria-label="How exact the location is">
-        ${LOCS.filter(([l]) => this.recs.some((r) => r.lq === l)).map(([l, label]) => [l, l === "blurred" && !this.full ? "Moved or blurred" : label])
-          .map(([l, label]) => `<button type="button" data-l="${l}" aria-pressed="true"><i class="k ${l}"></i>${label}</button>`).join("")}
-      </div>
+      ${chips("fp-locs", "l", LOCS.filter(([l]) => this.recs.some((r) => r.lq === l))
+        .map(([l, label]) => [l, l === "blurred" && !this.full ? "Moved or blurred" : label] as [Loc, string]), (l) => `<i class="k ${l}"></i>`)}
+      ${chips("fp-srcs", "s", SOURCES, (s) => `<i class="sq src-${s}"></i>`)}
+      <details class="fp-sum"><summary>What we're collecting</summary><div class="fp-sum-body"></div></details>
       <details class="fp-more">
         <summary>More filters</summary>
-        <div class="fp-chips fp-kinds" role="group" aria-label="Kind of record">
-          ${KINDS.map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="true">${label}</button>`).join("")}
-        </div>
-        <div class="fp-chips fp-grows" role="group" aria-label="How the mushroom grows">
-          ${GROWS.map(([g, label]) => `<button type="button" data-gr="${g}" aria-pressed="true">${label}</button>`).join("")}
-        </div>
+        ${chips("fp-groups", "g", GROUPS, (g) => `<span class="sw" style="background:${COLOURS[g]}"></span>`)}
+        ${chips("fp-grows", "gr", GROWS)}
         <div class="fp-chips fp-new" role="group" aria-label="Which records">
           <button type="button" data-n="0" aria-pressed="true">All records</button>
           <button type="button" data-n="1" aria-pressed="false">Only new (finds project, ${this.recs.filter((r) => r.new).length})</button>
         </div>
       </details>
       <p class="fp-note">${this.full ? "<b>Full version, this Mac only:</b> exact spots shown."
-        : "Exact find spots are moved up to 1 km to keep them private."} Public records of what people saw. A record says nothing about eating.</p>`;
+        : "Exact find spots are moved up to 1 km to keep them private."} Numbers on a mark = finds at that point. Records of what people saw: they say nothing about eating.</p>`;
     const from = this.panel.querySelector<HTMLInputElement>(".fp-from")!;
     const to = this.panel.querySelector<HTMLInputElement>(".fp-to")!;
     const onRange = (e: Event) => {
@@ -305,15 +365,7 @@ export class PastFinds {
         x.setAttribute("aria-pressed", String(Number(x.dataset.m) === 0 ? this.months.size === 0 : this.months.has(Number(x.dataset.m)))));
       this.applyFilter();
     });
-    this.panel.querySelector(".fp-groups")!.addEventListener("click", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
-      if (!b) return;
-      const g = b.dataset.g as Group;
-      if (this.groups.has(g)) { if (this.groups.size > 1) this.groups.delete(g); } else this.groups.add(g);
-      b.setAttribute("aria-pressed", String(this.groups.has(g)));
-      this.applyFilter();
-    });
-    // Location, kind and growth chips: tap to turn one off or on (at least one stays on).
+    // Chip rows: tap to turn one off or on (at least one stays on).
     const toggleRow = <T,>(sel: string, attr: string, set: Set<T>) =>
       this.panel.querySelector(sel)!.addEventListener("click", (e) => {
         const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
@@ -324,7 +376,8 @@ export class PastFinds {
         this.applyFilter();
       });
     toggleRow(".fp-locs", "l", this.locs);
-    toggleRow(".fp-kinds", "k", this.kinds);
+    toggleRow(".fp-srcs", "s", this.srcs);
+    toggleRow(".fp-groups", "g", this.groups);
     toggleRow(".fp-grows", "gr", this.grows);
     this.panel.querySelector(".fp-new")!.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
@@ -339,7 +392,7 @@ export class PastFinds {
     this.applyFilter();
   }
 
-  /** Play: one year at a time, only years that have records for the chosen groups and months. */
+  /** Play: one year at a time, only years that have records for the chosen filters. */
   private play() {
     const btn = this.panel.querySelector<HTMLButtonElement>(".fp-play")!;
     const years = [...new Set(this.recs.filter((r) => r.year && r.year >= FIRST_YEAR && this.kept(r))
@@ -369,47 +422,50 @@ export class PastFinds {
     if (btn) { btn.textContent = "▶ Play"; btn.setAttribute("aria-label", "Play through the years"); }
   }
 
-  /** Called by the map's tap handler first: true when a dot was tapped (then no square card opens). */
+  /** Called by the map's tap handler first: true when a mark was tapped (then no square card opens). */
   tap(point: maplibregl.Point): boolean {
     if (!this.on || !this.map.getLayer(LAYER)) return false;
     const pad = 10;
     const hits = this.map.queryRenderedFeatures([[point.x - pad, point.y - pad], [point.x + pad, point.y + pad]], { layers: [LAYER] });
     if (!hits.length) { this.closeCard(); return false; }
-    const list = [...new Set(hits.map((h) => Number(h.properties!.i)))].map((i) => this.recs[i])
-      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-    this.show(list, 0);
+    // Best-placed records first, newest first within that.
+    const list = [...new Set(hits.flatMap((h) => this.stacks.get(String(h.properties!.k)) ?? []))].map((i) => this.recs[i])
+      .sort((a, b) => LOC_RANK[b.lq as Loc] - LOC_RANK[a.lq as Loc] || (b.date ?? "").localeCompare(a.date ?? ""));
+    if (list.length) this.show(list, 0);
     return true;
   }
 
   private show(list: Rec[], k: number) {
     const r = list[k];
     const httpsPhoto = r.photo && r.photo.url.startsWith("https://") ? r.photo : null;
+    const within = r.acc_m ? ` within ${km(r.acc_m)} of the dot (shaded)` : "";
     const where = r.lq === "exact" ? `Exact spot (within ${km(r.acc_m ?? 0)})`
       : r.lq === "likely" ? "Likely exact spot (the source gave no accuracy, so not proven)"
       : r.moved ? "Somewhere within 1 km of the dot (moved on purpose to keep the find spot private)"
       : r.lq === "blurred" ? `Blurred on purpose by the source${r.acc_m ? ` (within about ${km(r.acc_m)})` : ""}`
-      : r.acc_m ? `${r.lq === "near" ? "Somewhere" : "Rough area: somewhere"} within ${km(r.acc_m)} of the dot (shaded)`
-      : "Location accuracy not given";
+      : r.lq === "km1" ? `Within about 1 km:${within || " accuracy not given"}`
+      : r.lq === "village" ? `Near a named place: somewhere${within}`
+      : r.acc_m ? `Rough area: somewhere${within}` : "Location accuracy not given";
     const name = r.pchk && (!r.name || !/\s/.test(r.name) && /^(Fungi|Basidiomycota|Ascomycota|Agaricomycetes)$/.test(r.name))
       ? "Mushroom (no species name)" : r.name ?? "Not named";
-    const date = r.date ? new Date(r.date + (r.date.length === 7 ? "-01" : "")).toLocaleDateString("en-GB",
-      r.date.length === 7 ? { month: "long", year: "numeric" } : { day: "numeric", month: "short", year: "numeric" }) : "Date not given";
     const credit = r.moved ? `Source: ${esc(r.source)} (${esc(r.licence)}). Link and photo left out to keep the spot private.`
       : httpsPhoto ? esc(httpsPhoto.credit ?? `© ${r.observer ?? "unknown"} (${httpsPhoto.licence})`)
+      : r.sg === "paper" ? `${esc(r.source.replace(/^Paper · /, ""))}${r.pg ? `, page ${esc(r.pg)}` : ""} · ${esc(r.licence)}`
       : `Record by ${esc(r.observer ?? "unknown")} · ${esc(r.licence)}`;
     const html = `
       ${httpsPhoto ? `<a href="${esc(r.link)}" target="_blank" rel="noopener"><img class="fp-photo" src="${esc(httpsPhoto.url)}" alt="Photo of ${esc(r.name)}" loading="lazy" referrerpolicy="no-referrer"></a>`
         : `<div class="fp-nophoto">${r.moved ? "No photo here (a photo can lead to the exact spot)" : r.has_photo ? "Photo only at the source (its licence does not allow showing it here)" : "No photo"}</div>`}
       ${r.new ? `<div class="fp-new-tag">New: added from the finds project</div>` : ""}
       <div class="fp-name"><em>${esc(name)}</em>${r.common ? ` <span>(${esc(r.common)})</span>` : ""}</div>
-      <div class="fp-meta">${esc(date)} · ${esc(r.kind)}</div>
-      <div class="fp-meta">${esc(where)} · ${esc(r.district)}</div>
-      ${r.place ? `<div class="fp-meta">Place as written: “${esc(r.place)}”</div>` : ""}
+      <div class="fp-meta">${esc(fmtDate(r.date))} · ${esc(r.kind)}</div>
+      <div class="fp-meta">${esc(where)}${r.district ? ` · ${esc(r.district)}` : ""}</div>
+      ${r.place ? `<div class="fp-meta">Place as written: “${esc(r.place)}”${r.alt ? `, about ${esc(r.alt)} m up` : ""}</div>` : ""}
       ${r.note ? `<div class="fp-meta">${esc(r.note[0].toUpperCase() + r.note.slice(1))}</div>` : ""}
+      ${r.hosts ? `<div class="fp-meta">With: ${esc(r.hosts)}</div>` : r.hab ? `<div class="fp-meta">Habitat: ${esc(r.hab)}</div>` : ""}
       ${r.pchk ? `<div class="fp-meta">Photo checked: a mushroom, species not named</div>` : ""}
       ${r.idc ? `<div class="fp-meta">Name confidence: ${esc(r.idc)}</div>` : ""}
       <div class="fp-credit">${credit}</div>
-      ${r.link ? `<div class="fp-links"><a href="${esc(r.link)}" target="_blank" rel="noopener">Open the original record (${esc(r.source)}) ↗</a></div>` : ""}
+      ${r.link ? `<div class="fp-links"><a href="${esc(r.link)}" target="_blank" rel="noopener">Open the original ${r.sg === "paper" ? "paper" : "record"} ↗</a></div>` : ""}
       ${list.length > 1 ? `<div class="fp-pager"><button type="button" data-k="${k - 1}" ${k === 0 ? "disabled" : ""} aria-label="Previous record">‹</button>
         <span>${k + 1} of ${list.length} here</span>
         <button type="button" data-k="${k + 1}" ${k === list.length - 1 ? "disabled" : ""} aria-label="Next record">›</button></div>` : ""}`;

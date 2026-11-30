@@ -79,7 +79,8 @@ def secret_points():
         recs = json.load(open(FULL))["records"]
         hard = [(r["lon"], r["lat"]) for r in recs if could_be_exact(r)]
         g = Grid(hard)
-        pts += hard + [(r["lon"], r["lat"]) for r in recs if r["lq"] != "blurred" and g.near((r["lon"], r["lat"]), SAME_PIN_M)]
+        pts += hard + [(r["lon"], r["lat"]) for r in recs if r["lq"] != "blurred" and not r.get("place")
+                       and g.near((r["lon"], r["lat"]), SAME_PIN_M)]          # a named place's point is not taken from a find
     if YEAR_FULL.exists():
         pts += [tuple(f["geometry"]["coordinates"]) for f in json.load(open(YEAR_FULL))["features"]]
     raw = LAB / "data/finds/finds.json"                               # the lab's own download
@@ -106,15 +107,19 @@ def main():
     out, n_moved = [], 0
     for r in recs:
         r = dict(r)
-        if could_be_exact(r) or hard.near((r["lon"], r["lat"]), SAME_PIN_M):
+        # A named place (village centre from GeoNames, a paper's site) is not taken from any find, so it only moves when it
+        # happens to sit right on a real spot; any other rougher record moves when it is within 150 m of one (same pin).
+        pin = NEAR_M if r.get("place") else SAME_PIN_M
+        if could_be_exact(r) or hard.near((r["lon"], r["lat"]), pin):
             r["lon"], r["lat"] = moved(r["lon"], r["lat"], avoid)
             r.update(id="", link=None, photo=None, has_photo=False, observer=None, acc_m=CELL_M, lq="blurred", moved=True,
                      date=f"{r['year']}-{r['month']:02d}" if r["year"] and r["month"] else None)
-            for k in ("place", "note"): r.pop(k, None)
+            for k in ("place", "note", "hab"): r.pop(k, None)
             n_moved += 1
         out.append(r)
     out.sort(key=lambda r: (r["lat"], r["lon"], r["name"] or "", r["date"] or ""))   # no tell-tale order
-    json.dump(dict(fetched=d["fetched"], privacy=PRIVACY, records=out), open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(dict(fetched=d["fetched"], privacy=PRIVACY, records=out, unplaced=d.get("unplaced", [])),
+              open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"✓ public finds: {len(out)} records, {n_moved} moved up to 1 km -> {OUT.relative_to(LAB)}")
 
     if YEAR_FULL.exists():
